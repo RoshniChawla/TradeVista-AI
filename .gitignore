@@ -1,0 +1,34 @@
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated RAG indexes
+knowledge_base/index/
+
+# Downloaded document cache
+knowledge_base/documents/cache/
+
+# Logs
+*.log
+
+# IDE and OS files
+.vscode/
+.DS_Store
+
+# Local source documents
+knowledge_base/documents/*.pdf
