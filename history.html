@@ -5,71 +5,103 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TradeVista AI — Research History</title>
   <meta name="description" content="Complete historical archive of TradeVista AI multi-agent stock research runs, verdicts, and RAG source citations." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpolyline points='6 22 12 15 17 19 26 9' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='19 9 26 9 26 16' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1520' stroke='%2338bdf8' stroke-opacity='0.45' stroke-width='1.5'/%3E%3Cpolyline points='6 22 12 15 17 19 26 9' fill='none' stroke='%2338bdf8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='19 9 26 9 26 16' fill='none' stroke='%2334d399' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
 
   <style>
     :root {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --surface-muted: #f8fafc;
-      --ink: #0f172a;
-      --ink-secondary: #334155;
-      --muted: #64748b;
-      --subtle: #94a3b8;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --navy: #0f172a;
-      --accent: #1d4ed8;
-      --accent-soft: #eff6ff;
-      --accent-border: #bfdbfe;
-      --green: #047857;
-      --green-bg: #ecfdf5;
-      --green-border: #a7f3d0;
-      --amber: #b45309;
-      --amber-bg: #fffbeb;
-      --amber-border: #fde68a;
-      --red: #b91c1c;
-      --red-bg: #fef2f2;
-      --red-border: #fecaca;
+      --bg: #080c12;
+      --surface: #0f1520;
+      --surface-2: #141c2b;
+      --surface-hover: #1a2436;
+      --surface-glass: rgba(8, 12, 18, 0.84);
+
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --border-subtle: rgba(148, 163, 184, 0.08);
+
+      --ink: #f1f5f9;
+      --ink-secondary: #cbd5e1;
+      --muted: #8494ab;
+      --subtle: #7e90a8;
+
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.10);
+      --accent-border: rgba(56, 189, 248, 0.28);
+
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.12);
+      --green-border: rgba(52, 211, 153, 0.28);
+
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --amber-border: rgba(251, 191, 36, 0.28);
+
+      --red: #f87171;
+      --red-bg: rgba(239, 68, 68, 0.12);
+      --red-border: rgba(248, 113, 113, 0.28);
+
       --radius-lg: 14px;
-      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.03);
+      --shadow-sm: 0 4px 20px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-display: "Plus Jakarta Sans", "Inter", sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+      color-scheme: dark;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { background: var(--bg); }
 
     body {
       margin: 0;
-      background: var(--bg);
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 85% 42% at 50% -12%, rgba(37, 99, 235, 0.11), transparent 68%),
+        var(--bg);
       color: var(--ink);
       font-family: var(--font-sans);
       font-size: 13.5px;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
 
-    button, select, input { font: inherit; }
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+    }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+    *::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.38); border: 2px solid transparent; background-clip: padding-box; }
+
+    button, select, input { font: inherit; color: inherit; }
     .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
     .topbar {
       position: sticky;
       top: 0;
       z-index: 400;
-      background: rgba(255, 255, 255, 0.9);
-      backdrop-filter: blur(12px);
+      background: var(--surface-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
 
     .topbar-inner {
       width: min(1400px, 100%);
       margin: 0 auto;
-      padding: 12px 28px;
+      padding: 11px 28px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -86,21 +118,25 @@
     }
 
     .brand-mark {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
-      background: var(--navy);
-      color: #ffffff;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #162033 0%, #0d1320 100%);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: var(--accent);
       display: grid;
       place-items: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
     .brand h1 {
       font-family: var(--font-display);
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 800;
       letter-spacing: -0.03em;
       margin: 0;
+      color: var(--ink);
     }
 
     .subtitle { font-size: 11px; color: var(--muted); font-weight: 500; }
@@ -108,29 +144,35 @@
     .container {
       width: min(1400px, 100%);
       margin: 0 auto;
-      padding: 24px 28px 60px;
+      padding: 24px 28px 64px;
     }
 
     .btn-secondary {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      border: 1px solid var(--border-strong);
+      border: 1px solid var(--border);
       border-radius: 8px;
       padding: 8px 13px;
-      background: var(--surface);
+      background: rgba(20, 28, 43, 0.7);
       color: var(--ink-secondary);
       font-size: 12px;
       font-weight: 600;
       text-decoration: none;
       cursor: pointer;
-      transition: all 0.15s;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+      white-space: nowrap;
     }
 
     .btn-secondary:hover {
-      border-color: var(--accent);
+      border-color: var(--accent-border);
       color: var(--accent);
       background: var(--accent-soft);
+    }
+
+    .btn-secondary:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
     }
 
     .panel {
@@ -149,12 +191,14 @@
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
+      background: var(--surface);
     }
 
     .toolbar strong {
       font-family: var(--font-display);
       font-size: 14px;
       font-weight: 700;
+      color: var(--ink);
     }
 
     .filters {
@@ -168,17 +212,26 @@
       border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 8px 11px;
-      background: var(--surface-muted);
+      background: var(--surface-2);
       color: var(--ink);
       font-size: 12px;
-      transition: border-color 0.15s, background 0.15s;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
+
+    .filters select {
+      appearance: none;
+      background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 10px center;
+      padding-right: 28px;
+      cursor: pointer;
+    }
+
+    .filters select option { background: var(--surface-2); color: var(--ink); }
+    .filters input::placeholder { color: var(--subtle); }
 
     .filters input:focus, .filters select:focus {
       outline: none;
-      background: #ffffff;
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
     }
 
     .filters input { min-width: 240px; }
@@ -188,111 +241,148 @@
 
     th {
       text-align: left;
-      background: var(--surface-muted);
+      background: var(--surface-2);
       color: var(--muted);
       font-size: 10.5px;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.07em;
       padding: 11px 18px;
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
     }
 
+    th.num, td.num { text-align: right; }
+
     td {
       padding: 14px 18px;
-      border-bottom: 1px solid #eef2f6;
+      border-bottom: 1px solid var(--border-subtle);
       vertical-align: middle;
       font-size: 12.5px;
+      color: var(--ink-secondary);
     }
 
-    tbody tr:hover { background: #fafcff; }
+    tbody tr { transition: background 0.14s ease; }
+    tbody tr:hover { background: var(--surface-hover); }
     tbody tr.dossier-row:hover { background: transparent; }
     tbody tr:last-child td { border-bottom: 0; }
 
-    .stock-symbol { font-family: var(--font-mono); font-weight: 700; font-size: 13px; }
+    .stock-symbol { font-family: var(--font-mono); font-weight: 700; font-size: 13px; color: var(--ink); }
     .stock-name { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
     .rationale { max-width: 390px; line-height: 1.5; color: var(--ink-secondary); }
-    .price { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+    .price { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; color: var(--ink); }
 
     .chg-pill {
       display: inline-block;
-      padding: 2px 7px;
+      padding: 3px 8px;
       border-radius: 5px;
       font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
       font-size: 11.5px;
       font-weight: 600;
       white-space: nowrap;
+      border: 1px solid transparent;
     }
-    .chg-pill.positive { color: var(--green); background: var(--green-bg); }
-    .chg-pill.negative { color: var(--red); background: var(--red-bg); }
-    .chg-pill.flat { color: var(--muted); background: var(--surface-muted); }
+    .chg-pill.positive { color: var(--green); background: var(--green-bg); border-color: var(--green-border); }
+    .chg-pill.negative { color: var(--red); background: var(--red-bg); border-color: var(--red-border); }
+    .chg-pill.flat { color: var(--muted); background: var(--surface-2); border-color: var(--border); }
 
     .badge {
       display: inline-flex;
       align-items: center;
-      padding: 4px 9px;
+      padding: 3px 9px;
       border-radius: 6px;
       font-weight: 700;
       font-size: 10px;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       border: 1px solid transparent;
+      font-family: var(--font-mono);
     }
     .badge-buy, .badge-completed { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
     .badge-watch, .badge-running { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
     .badge-avoid, .badge-error { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
-    .badge-interrupted { background: var(--surface-muted); color: var(--muted); border-color: var(--border); }
+    .badge-interrupted { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
 
-    .conf-meter { display: flex; align-items: center; gap: 8px; min-width: 96px; }
-    .conf-track { flex: 1; height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
-    .conf-fill { height: 100%; border-radius: 999px; background: var(--navy); }
+    .conf-meter { display: flex; align-items: center; gap: 9px; min-width: 104px; }
+    .conf-track { flex: 1; height: 5px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); overflow: hidden; }
+    .conf-fill { height: 100%; border-radius: 999px; background: var(--accent); }
     .conf-fill.buy { background: var(--green); }
-    .conf-fill.watch { background: #d97706; }
+    .conf-fill.watch { background: var(--amber); }
     .conf-fill.avoid { background: var(--red); }
-    .conf-label { font-family: var(--font-mono); font-size: 12px; font-weight: 700; min-width: 30px; }
+    .conf-label { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--ink); min-width: 34px; text-align: right; }
 
-    .history-detail-box { border-top: 1px solid var(--border); background: #f8fafc; padding: 20px; }
-    .history-detail-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .history-detail-box { border-top: 1px solid var(--border); background: #0b1019; padding: 20px; }
+    .history-detail-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; color: var(--ink); }
 
-    td.dossier-cell { padding: 0 18px 14px; background: #fafbfc; border-bottom: 1px solid var(--border); }
-    .analysis-details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--accent); padding: 10px 0 4px; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+    td.dossier-cell { padding: 0 18px 14px; background: #0b1019; border-bottom: 1px solid var(--border); }
+    .analysis-details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      padding: 10px 0 4px;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
     .analysis-details summary::-webkit-details-marker { display: none; }
-    .analysis-details summary::before { content: "▸"; font-size: 11px; transition: transform 0.15s; }
-    .analysis-details[open] summary::before { transform: rotate(90deg); }
+    .analysis-details summary::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-right: 1.8px solid currentColor;
+      border-bottom: 1.8px solid currentColor;
+      transform: rotate(-45deg);
+      transition: transform 0.16s ease;
+      margin-right: 2px;
+    }
+    .analysis-details[open] summary::before { transform: rotate(45deg); }
 
-    .debate-bar-wrap { margin: 12px 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; }
-    .debate-bar-labels { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 6px; }
-    .debate-track { height: 8px; border-radius: 999px; background: #fee2e2; overflow: hidden; display: flex; }
-    .debate-bull-fill { height: 100%; background: linear-gradient(90deg, #059669, #10b981); }
-    .debate-bear-fill { height: 100%; background: linear-gradient(90deg, #f87171, #dc2626); }
+    .debate-bar-wrap { margin: 12px 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 12px 15px; }
+    .debate-bar-labels { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 7px; font-family: var(--font-mono); }
+    .debate-track { height: 8px; border-radius: 999px; background: rgba(239, 68, 68, 0.25); overflow: hidden; display: flex; gap: 2px; }
+    .debate-bull-fill { height: 100%; background: linear-gradient(90deg, #059669, #34d399); border-radius: 999px 0 0 999px; }
+    .debate-bear-fill { height: 100%; background: linear-gradient(90deg, #f87171, #dc2626); border-radius: 0 999px 999px 0; }
 
-    .analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
-    .analysis-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 13px 14px; min-width: 0; }
+    .analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-top: 8px; }
+    .analysis-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 13px 15px; min-width: 0; }
     .analysis-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-    .analysis-card ul { margin: 0; padding-left: 17px; font-size: 12px; line-height: 1.55; color: var(--ink-secondary); }
-    .analysis-summary { font-size: 12px; line-height: 1.55; color: var(--ink-secondary); margin: 0 0 8px; }
-    .analysis-subhead { margin: 8px 0 3px; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .analysis-card-head strong { font-size: 12.5px; color: var(--ink); }
+    .analysis-card ul { margin: 0; padding-left: 17px; font-size: 12px; line-height: 1.58; color: var(--ink-secondary); }
+    .analysis-summary { font-size: 12px; line-height: 1.58; color: var(--ink-secondary); margin: 0 0 8px; }
+    .analysis-subhead { margin: 9px 0 4px; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
     .rag-sources-card { grid-column: 1 / -1; }
-    .rag-source-item { padding: 8px 0; border-bottom: 1px solid #eef2f6; font-size: 12px; }
+    .rag-source-item { padding: 9px 0; border-bottom: 1px solid var(--border-subtle); font-size: 12px; color: var(--ink-secondary); }
     .rag-source-item:last-child { border-bottom: 0; padding-bottom: 0; }
-    .rag-source-item a { color: var(--accent); text-decoration: none; font-weight: 600; }
-    .rag-source-item a:hover { text-decoration: underline; }
+    .rag-source-link { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); text-decoration: none; font-weight: 600; }
+    .rag-source-link:hover { text-decoration: underline; }
 
-    .mini-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+    .mini-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); white-space: nowrap; }
     .mini-badge.official { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
-    .mini-badge.thirdparty { background: var(--surface-muted); color: var(--muted); border-color: var(--border); }
+    .mini-badge.thirdparty { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
 
-    .cite-chip { display: inline-block; padding: 0 5px; margin: 0 1px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-decoration: none; }
+    .cite-chip { display: inline-block; padding: 0 5px; margin: 0 2px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.2); font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-decoration: none; }
     .empty-state { padding: 42px 20px; text-align: center; color: var(--muted); font-size: 12.5px; }
     .empty-state strong { display: block; color: var(--ink); font-family: var(--font-display); font-size: 14px; margin-bottom: 5px; }
     .alert.error { padding: 12px 14px; border-radius: 9px; color: var(--red); background: var(--red-bg); border: 1px solid var(--red-border); }
 
     @media (max-width: 750px) {
-      .topbar-inner { padding: 12px 16px; }
-      .container { padding: 16px 14px 40px; }
+      .topbar-inner { padding: 10px 16px; }
+      .container { padding: 16px 14px 48px; }
       .analysis-grid { grid-template-columns: 1fr; }
+      .filters { width: 100%; }
       .filters input { min-width: 100%; }
+      .filters select { flex: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
@@ -301,19 +391,22 @@
     <div class="topbar-inner">
       <a href="/" class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="3 17 9 11 13 15 21 7"></polyline>
             <polyline points="15 7 21 7 21 13"></polyline>
           </svg>
         </div>
         <div>
           <h1>TradeVista AI — Past Research Runs</h1>
-          <div class="subtitle" id="historyCountNote">Complete SQLite archive of agent runs, verdicts &amp; RAG evidence</div>
+          <div class="subtitle mono" id="historyCountNote">Complete SQLite archive of agent runs, verdicts &amp; RAG evidence</div>
         </div>
       </a>
       <div class="filters">
         <a href="/" class="btn-secondary">← Back to Dashboard</a>
-        <button id="refreshBtn" type="button" class="btn-secondary">Refresh</button>
+        <button id="refreshBtn" type="button" class="btn-secondary">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
+          <span>Refresh</span>
+        </button>
       </div>
     </div>
   </header>
@@ -323,7 +416,7 @@
       <div class="toolbar">
         <strong>All Recorded Runs</strong>
         <div class="filters">
-          <input type="text" id="searchInput" placeholder="Search run #, engine, or mode…" />
+          <input type="text" id="searchInput" placeholder="Search run #, engine, or mode…" aria-label="Search runs" />
           <select id="modeFilter" aria-label="Filter by mode">
             <option value="">All modes</option>
             <option value="demo">Demo</option>
@@ -348,6 +441,7 @@
 
   <script>
     const $ = (id) => document.getElementById(id);
+    const extLinkIcon = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`;
     let allRuns = [];
 
     function escapeHtml(value) {
@@ -402,8 +496,8 @@
                 <th>Verdict</th>
                 <th>Confidence</th>
                 <th>Investment Rationale</th>
-                <th>Price</th>
-                <th>Day Change</th>
+                <th class="num">Price</th>
+                <th class="num">Day Change</th>
               </tr>
             </thead>
             <tbody>
@@ -463,7 +557,9 @@
                     ${ragSources.map(src => {
                       const href = safeHttpUrl(src.source_url);
                       const label = escapeHtml(src.document || src.source_url || "Research document");
-                      const link = href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${label}</a>` : `<span>${label}</span>`;
+                      const link = href
+                        ? `<a class="rag-source-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"><span>${label}</span>${extLinkIcon}</a>`
+                        : `<span>${label}</span>`;
                       const tier = src.source_tier === 3
                         ? `<span class="mini-badge official">Official · Tier 3</span>`
                         : `<span class="mini-badge thirdparty">Third-party · Tier ${escapeHtml(src.source_tier ?? 1)}</span>`;
@@ -489,8 +585,8 @@
                       <div class="rationale">${linkifyRagIds(item.rationale || "Data unavailable", sourceMap)}</div>
                       <div class="stock-name">Catalyst: ${escapeHtml(item.key_catalyst || "Data unavailable")}</div>
                     </td>
-                    <td class="price">${money(price.live)}</td>
-                    <td><span class="chg-pill ${chgClass}">${chgText}</span></td>
+                    <td class="num price">${money(price.live)}</td>
+                    <td class="num"><span class="chg-pill ${chgClass}">${chgText}</span></td>
                   </tr>
                   <tr class="dossier-row">
                     <td colspan="6" class="dossier-cell">
@@ -573,9 +669,9 @@
                 <th>Mode</th>
                 <th>Status</th>
                 <th>Engine</th>
-                <th>Stocks</th>
-                <th>BUY</th>
-                <th>Action</th>
+                <th class="num">Stocks</th>
+                <th class="num">BUY</th>
+                <th class="num">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -584,15 +680,15 @@
                 const stClass = st === "completed" ? "badge-completed" : st === "error" ? "badge-error" : (st === "running" || st === "queued") ? "badge-running" : "badge-interrupted";
                 return `
                   <tr>
-                    <td class="mono"><strong>#${number(run.id, 0)}</strong></td>
+                    <td class="mono" style="color:var(--ink)"><strong>#${number(run.id, 0)}</strong></td>
                     <td class="mono" style="font-size:11.5px;color:var(--muted)">${escapeHtml(run.started_at || "—")}</td>
                     <td class="mono" style="font-size:11.5px;color:var(--muted)">${escapeHtml(run.finished_at || "—")}</td>
                     <td>${escapeHtml(String(run.mode || "demo").toUpperCase())}</td>
                     <td><span class="badge ${stClass}">${escapeHtml(st)}</span></td>
                     <td>${escapeHtml(run.engine || "—")}</td>
-                    <td class="mono">${number(run.verdict_count, 0)}</td>
-                    <td class="mono">${number(run.buy_count, 0)}</td>
-                    <td><button type="button" class="btn-secondary view-btn" data-run-id="${escapeHtml(run.id)}">Inspect</button></td>
+                    <td class="num mono">${number(run.verdict_count, 0)}</td>
+                    <td class="num mono">${number(run.buy_count, 0)}</td>
+                    <td class="num"><button type="button" class="btn-secondary view-btn" data-run-id="${escapeHtml(run.id)}">Inspect</button></td>
                   </tr>`;
               }).join("")}
             </tbody>
