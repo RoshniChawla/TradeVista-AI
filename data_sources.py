@@ -4,13 +4,11 @@ import math
 import requests
 import xml.etree.ElementTree as ET
 
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote_plus
 
 import yfinance as yf
-
-from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -318,8 +316,8 @@ def fetch_analyst_data(stock, current_price):
             }
         }
 
-        # Return None when Yahoo has no useful analyst information.
-        if not any(
+        # Return None only when Yahoo provides neither analyst nor valuation data.
+        has_analyst_fields = any(
             analyst.get(key) is not None
             for key in (
                 "consensus",
@@ -328,7 +326,11 @@ def fetch_analyst_data(stock, current_price):
                 "target_high",
                 "target_low"
             )
-        ):
+        )
+        has_valuation_fields = any(
+            val is not None for val in analyst["valuation"].values()
+        )
+        if not has_analyst_fields and not has_valuation_fields:
             return None
 
         return analyst

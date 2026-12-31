@@ -579,6 +579,292 @@
   }
 }
 
+/* Status pills & config bar */
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.status-pill {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: white;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill.ok {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: #c5ebd6;
+}
+
+.status-pill.warn {
+  background: var(--amber-bg);
+  color: var(--amber);
+  border-color: #f3dfb6;
+}
+
+/* Research History */
+.history-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.history-toolbar {
+  padding: 15px 19px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.secondary-button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: white;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-button:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.history-detail-box {
+  border-top: 1px solid var(--border);
+  background: #fafbfe;
+  padding: 18px;
+}
+
+.history-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* Structured agent insights & RAG sources */
+.analysis-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.analysis-card-head strong {
+  margin-bottom: 0;
+}
+
+.mini-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.mini-badge.official {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.mini-badge.thirdparty {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.analysis-subhead {
+  margin: 9px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+}
+
+.analysis-summary {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #334155;
+  margin: 0 0 8px;
+}
+
+.rag-sources-card {
+  grid-column: 1 / -1;
+}
+
+.rag-source-item {
+  padding: 8px 0;
+  border-bottom: 1px solid #edf0f5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rag-source-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rag-source-item a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.rag-source-item a:hover {
+  text-decoration: underline;
+}
+
+.cite-chip {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 1px;
+  border-radius: 4px;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+
+.cite-chip:hover {
+  text-decoration: underline;
+}
+
+/* Chatbot safe markdown */
+.chat-md p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.chat-md p:last-child {
+  margin-bottom: 0;
+}
+
+.chat-md ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+
+.chat-md li {
+  margin-bottom: 3px;
+}
+
+.chat-md h4 {
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+
+.chat-md code {
+  background: #f1f5f9;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* Floating chatbot FAB + docked drawer mode */
+.chat-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 950;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 18px;
+  background: linear-gradient(135deg, #635bff, #4338ca);
+  color: white;
+  font-weight: 650;
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(67, 56, 202, 0.35);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.chat-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(67, 56, 202, 0.42);
+}
+
+.chat-section.floating-open {
+  position: fixed;
+  right: 20px;
+  bottom: 76px;
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100vh - 104px);
+  margin-top: 0;
+  z-index: 960;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-section.floating-open > .section-heading {
+  display: none;
+}
+
+.chat-section.floating-open .chat-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 104px);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.24);
+  border-color: #c7d2fe;
+}
+
+.chat-section.floating-open .chat-messages {
+  flex: 1;
+  min-height: 210px;
+  max-height: 42vh;
+}
+
+.chat-close-float {
+  display: none;
+}
+
+.chat-section.floating-open .chat-close-float {
+  display: inline-block;
+}
+
+.badge-running { background: var(--amber-bg); color: var(--amber); }
+.badge-error { background: var(--red-bg); color: var(--red); }
+.badge-completed { background: var(--green-bg); color: var(--green); }
+.badge-interrupted { background: #f1f5f9; color: #475569; }
+
+@media (max-width: 650px) {
+  .chat-fab {
+    right: 14px;
+    bottom: 14px;
+    padding: 11px 14px;
+  }
+  .chat-section.floating-open {
+    right: 10px;
+    bottom: 66px;
+    width: calc(100vw - 20px);
+  }
+}
 
   </style>
 </head>
@@ -590,11 +876,14 @@
         <div class="brand-icon">T</div>
         <div>
           <h1 id="brandName">TradeVista AI</h1>
-          <div class="subtitle">Indian stock research · Multi-agent analysis</div>
+          <div class="subtitle">Indian stock research · Multi-agent analysis &amp; Dynamic RAG</div>
         </div>
       </div>
       <div class="header-right">
-        <span class="local-badge">● Local AI service</span>
+        <span class="status-pill" id="llmBadge">LLM: checking…</span>
+        <span class="status-pill" id="ragBadge">Web RAG: checking…</span>
+        <span class="status-pill" id="telegramBadge">Telegram: checking…</span>
+        <span class="status-pill" id="thresholdBadge">BUY alert ≥ —</span>
         <span class="local-badge" id="headerStatus">Agents offline</span>
       </div>
     </header>
@@ -667,93 +956,106 @@
           <div class="empty-state">
             <div class="empty-icon">⌕</div>
             <strong>No research results yet</strong>
-            Start a demo run to inspect the evidence and verdict feed.
+            Start a demo or live run to inspect the evidence, agent debate, and verdict feed.
           </div>
         </div>
       </div>
     </section>
 
-
-<section class="chat-section">
-  <div class="section-heading">
-    <h2>AI Research Assistant</h2>
-    <span class="section-note">Dynamic RAG · Gemini powered</span>
-  </div>
-
-  <div class="chat-panel">
-
-    <div class="chat-header">
-      <div>
-        <strong>TradeVista Research Assistant</strong>
-        <p>Ask questions about company performance, financials, risks and strategy.</p>
+    <section class="section" id="historySection">
+      <div class="section-heading">
+        <h2>Research history</h2>
+        <span class="section-note">Persisted SQLite runs</span>
       </div>
-      <span class="chat-status">● AI Assistant Ready</span>
-    </div>
-
-    <div class="chat-toolbar">
-      <label for="chatCompany">Select company</label>
-
-      <select id="chatCompany">
-        <option value="INFY">Infosys</option>
-        <option value="RELIANCE" selected>Reliance Industries</option>
-        <option value="TCS">Tata Consultancy Services</option>
-        <option value="HDFCBANK">HDFC Bank</option>
-        <option value="ICICIBANK">ICICI Bank</option>
-      </select>
-    </div>
-
-    <div class="chat-messages" id="chatMessages" aria-live="polite">
-      <div class="chat-message assistant">
-        <strong>TradeVista AI</strong>
-        <p>Hello! I'm your AI research assistant. Select a company and ask me about its business, financial performance, risks or strategy. I'll retrieve relevant documents and provide source citations.</p>
+      <div class="history-panel">
+        <div class="history-toolbar">
+          <strong>Past research runs</strong>
+          <button id="refreshHistoryButton" class="secondary-button" type="button">↻ Refresh history</button>
+        </div>
+        <div id="historyContent">
+          <div class="empty-state">
+            <strong>Loading history…</strong>
+            Saved runs will appear here once recorded.
+          </div>
+        </div>
+        <div id="historyDetail" class="history-detail-box" hidden></div>
       </div>
-    </div>
+    </section>
 
-    <div class="chat-suggestions">
-      <button class="suggestion-button" data-question="What are the major business risks?">
-        Major business risks
-      </button>
+    <section class="chat-section" id="chatSection">
+      <div class="section-heading">
+        <h2>AI Research Assistant</h2>
+        <span class="section-note">Dynamic RAG · Hybrid FAISS + BM25 + RRF</span>
+      </div>
 
-      <button class="suggestion-button" data-question="Explain the company's financial performance.">
-        Financial performance
-      </button>
+      <div class="chat-panel">
+        <div class="chat-header">
+          <div>
+            <strong>TradeVista Research Assistant</strong>
+            <p>Ask questions about company performance, financials, risks and strategy.</p>
+          </div>
+          <div class="badge-row">
+            <span class="chat-status" id="chatReadyBadge">● AI Assistant Ready</span>
+            <button type="button" class="secondary-button chat-close-float" id="chatCloseFloat" aria-label="Close floating chat">✕ Dock</button>
+          </div>
+        </div>
 
-      <button class="suggestion-button" data-question="What are the company's growth strategies?">
-        Growth strategies
-      </button>
+        <div class="chat-toolbar">
+          <label for="chatCompany">Select company</label>
+          <select id="chatCompany" aria-label="Select company">
+            <option value="">Loading universe…</option>
+          </select>
+        </div>
 
-      <button class="suggestion-button" data-question="What are the company's major business segments?">
-        Business segments
-      </button>
-    </div>
+        <div class="chat-messages" id="chatMessages" aria-live="polite">
+          <div class="chat-message assistant">
+            <strong>TradeVista AI</strong>
+            <div class="chat-md"><p>Hello! I'm your AI research assistant. Select a company and ask me about its business, financial performance, risks or strategy. I'll retrieve relevant documents and provide verifiable source citations.</p></div>
+          </div>
+        </div>
 
-    <form class="chat-input-area" id="chatForm">
-      <input
-        type="text"
-        id="chatInput"
-        placeholder="Ask anything about the selected company..."
-        autocomplete="off"
-        required
-      />
+        <div class="chat-suggestions">
+          <button class="suggestion-button" data-question="What are the major business risks?">
+            Major business risks
+          </button>
+          <button class="suggestion-button" data-question="Explain the company's financial performance.">
+            Financial performance
+          </button>
+          <button class="suggestion-button" data-question="What are the company's growth strategies?">
+            Growth strategies
+          </button>
+          <button class="suggestion-button" data-question="What are the company's major business segments?">
+            Business segments
+          </button>
+        </div>
 
-      <button type="submit" class="chat-send-button" id="chatSendButton">
-        Ask AI →
-      </button>
-    </form>
-
-  </div>
-</section>
-
+        <form class="chat-input-area" id="chatForm">
+          <input
+            type="text"
+            id="chatInput"
+            placeholder="Ask anything about the selected company..."
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="chat-send-button" id="chatSendButton">
+            Ask AI →
+          </button>
+        </form>
+      </div>
+    </section>
 
     <div class="bottom-grid">
       <section class="info-panel">
         <h2>How decisions are produced</h2>
         <p>
-          The workflow screens stocks, evaluates available technical and analyst
-          evidence, reviews news, compares bullish and bearish arguments, and
-          prepares a verdict. Unsupported or missing data must not be invented.
-          The deterministic scoring engine and LLM debate will be connected in
-          subsequent implementation stages.
+          Scout screens the configured universe using technical indicators.
+          Technician, Fundamentalist, and Newsdesk compute rule-based baseline
+          scores, while the dynamic RAG pipeline retrieves official filings and
+          research documents using FAISS, BM25, and Reciprocal Rank Fusion.
+          Five LLM agents (Fundamentalist, Newsdesk, Bull, Bear, and Judge)
+          run an evidence-grounded debate with automatic deterministic fallback
+          if no LLM provider is configured or an API call fails. Messenger
+          dispatches qualifying BUY alerts and daily IST summaries via Telegram.
         </p>
       </section>
       <section class="info-panel">
@@ -772,6 +1074,10 @@
     </footer>
   </main>
 
+  <button type="button" class="chat-fab" id="chatFab" aria-label="Toggle floating AI Research Assistant">
+    💬 <span>Ask TradeVista AI</span>
+  </button>
+
   <script>
     const $ = (id) => document.getElementById(id);
 
@@ -789,12 +1095,29 @@
     const agentGrid = $("agentGrid");
     const startButton = $("startButton");
     let lastError = null;
+    let lastAgentsSignature = "";
+    let lastVerdictsSignature = "";
+    let pollTimer = null;
+    let currentRunning = false;
+    let appConfig = {};
 
     function escapeHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;",
         '"': "&quot;", "'": "&#39;"
       })[ch]);
+    }
+
+    function safeHttpUrl(url) {
+      if (!url) return null;
+      try {
+        const parsed = new URL(url);
+        return (parsed.protocol === "https:" || parsed.protocol === "http:")
+          ? parsed.href
+          : null;
+      } catch {
+        return null;
+      }
     }
 
     function number(value, digits = 1) {
@@ -813,6 +1136,12 @@
         : "N/A";
     }
 
+    function formatStatValue(val) {
+      if (val === null || val === undefined || val === "") return "—";
+      if (typeof val === "number") return number(val);
+      return String(val);
+    }
+
     function showAlert(message, type = "info") {
       const box = $("alertBox");
       box.textContent = message;
@@ -822,6 +1151,77 @@
     function clearAlert() {
       $("alertBox").className = "alert";
       $("alertBox").textContent = "";
+    }
+
+    function linkifyRagIds(text, sourceMap) {
+      const escaped = escapeHtml(text);
+      return escaped.replace(/\[(R\d+)\]/g, (match, id) => {
+        const src = sourceMap[id];
+        if (!src) return `<span class="cite-chip">${escapeHtml(id)}</span>`;
+        const href = safeHttpUrl(src.source_url);
+        const title = escapeHtml(src.document || src.source_url || id);
+        if (href) {
+          return `<a class="cite-chip" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${title}">${escapeHtml(id)}</a>`;
+        }
+        return `<span class="cite-chip" title="${title}">${escapeHtml(id)}</span>`;
+      });
+    }
+
+    function renderSafeMarkdown(rawText, citations = []) {
+      const citationUrlMap = {};
+      (citations || []).forEach(c => {
+        const nums = Array.isArray(c.source_numbers) && c.source_numbers.length
+          ? c.source_numbers
+          : (c.source_number ? [c.source_number] : []);
+        const href = safeHttpUrl(c.source_url);
+        nums.forEach(n => {
+          citationUrlMap[n] = { href, title: c.document || `Source ${n}` };
+        });
+      });
+
+      const formatInline = (line) => {
+        let out = escapeHtml(line);
+        out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+        out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        out = out.replace(/\[(\d+)\]/g, (match, numStr) => {
+          const info = citationUrlMap[Number(numStr)];
+          if (info && info.href) {
+            return `<a class="cite-chip" href="${escapeHtml(info.href)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(info.title)}">[${numStr}]</a>`;
+          }
+          return `<span class="cite-chip">[${numStr}]</span>`;
+        });
+        return out;
+      };
+
+      const lines = String(rawText || "").replace(/\r\n/g, "\n").split("\n");
+      const htmlParts = [];
+      let inList = false;
+
+      for (const rawLine of lines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) {
+          if (inList) {
+            htmlParts.push("</ul>");
+            inList = false;
+          }
+          continue;
+        }
+        if (/^#{1,4}\s+/.test(trimmed)) {
+          if (inList) { htmlParts.push("</ul>"); inList = false; }
+          const headingText = trimmed.replace(/^#{1,4}\s+/, "");
+          htmlParts.push(`<h4>${formatInline(headingText)}</h4>`);
+        } else if (/^[-*•]\s+/.test(trimmed)) {
+          if (!inList) { htmlParts.push("<ul>"); inList = true; }
+          htmlParts.push(`<li>${formatInline(trimmed.replace(/^[-*•]\s+/, ""))}</li>`);
+        } else {
+          if (inList) { htmlParts.push("</ul>"); inList = false; }
+          htmlParts.push(`<p>${formatInline(trimmed)}</p>`);
+        }
+      }
+      if (inList) htmlParts.push("</ul>");
+
+      return htmlParts.join("") || `<p>${escapeHtml(rawText)}</p>`;
     }
 
     function createAgentCards() {
@@ -855,6 +1255,10 @@
     }
 
     function renderAgents(agents = {}) {
+      const signature = JSON.stringify(agents);
+      if (signature === lastAgentsSignature) return;
+      lastAgentsSignature = signature;
+
       agentDefinitions.forEach(def => {
         const agent = agents[def.id] || {};
         const status = agent.status || "offline";
@@ -866,144 +1270,240 @@
 
         $("status-" + def.id).textContent = status;
         const stats = agent.stats || {};
-        $("stat1-" + def.id).textContent = number(stats[def.stats[0]]);
-        $("stat2-" + def.id).textContent =
-          stats[def.stats[1]] === undefined ? "—" : String(stats[def.stats[1]]);
+        $("stat1-" + def.id).textContent = formatStatValue(stats[def.stats[0]]);
+        $("stat2-" + def.id).textContent = formatStatValue(stats[def.stats[1]]);
         card.title = agent.message || "";
       });
     }
 
-    
-function renderVerdicts(verdicts = []) {
-const openAnalyses = new Set(
-  [...document.querySelectorAll(".analysis-details[open]")].map(
-    details => details.querySelector("summary")?.textContent
-  )
-);
-  $("verdictCount").textContent =
-    `${verdicts.length} stock${verdicts.length === 1 ? "" : "s"} analyzed`;
-
-  if (!verdicts.length) {
-    $("verdictContent").innerHTML = `
-      <div class="empty-state">
-        <div class="empty-icon">⌕</div>
-        <strong>No research results yet</strong>
-        Start a demo run to inspect the evidence and verdict feed.
-      </div>`;
-    return;
-  }
-
-  $("verdictContent").innerHTML = `
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>STOCK</th>
-            <th>VERDICT</th>
-            <th>CONFIDENCE</th>
-            <th>JUDGE'S REASONING</th>
-            <th>PRICE</th>
-            <th>DAY CHANGE</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${verdicts.map((item, index) => {
-            const verdict = ["BUY", "WATCH", "AVOID"].includes(item.verdict)
-              ? item.verdict : "WATCH";
-            const badgeClass = verdict === "BUY" ? "badge-buy"
-              : verdict === "AVOID" ? "badge-avoid" : "badge-watch";
-            const price = item.price || {};
-            const change = price.day_change_pct;
-            const changeClass = Number(change) > 0 ? "positive"
-              : Number(change) < 0 ? "negative" : "";
-            const scores = item.scores || {};
-            const bull = scores.Bull || {};
-            const bear = scores.Bear || {};
-            const technician = scores.Technician || {};
-            const fundamentalist = scores.Fundamentalist || {};
-            const newsdesk = scores.Newsdesk || {};
-            const debateSource = item.llm_used
-              ? "Gemini AI"
-              : "Rule-based fallback";
-
-            const reasonsList = (reasons) =>
-              Array.isArray(reasons) && reasons.length
-                ? reasons.map(reason =>
-                    `<li>${escapeHtml(reason)}</li>`
-                  ).join("")
-                : "<li>No specific reasons available.</li>";
-
-            const scoreValue = value =>
-              value == null ? "N/A" : `${number(value, 0)}/100`;
-
-            return `
+    function buildVerdictTableHtml(verdicts = [], openAnalyses = new Set(), prefix = "live") {
+      return `
+        <div class="table-wrap">
+          <table>
+            <thead>
               <tr>
-                <td>
-                  <div class="stock-symbol">${escapeHtml(item.symbol)}</div>
-                  <div class="stock-name">${escapeHtml(item.name)}</div>
-                </td>
-                <td><span class="badge ${badgeClass}">${verdict}</span></td>
-                <td><span class="confidence">${number(item.confidence, 0)}/10</span></td>
-                <td>
-                  <div class="rationale">${escapeHtml(item.rationale || "Data unavailable")}</div>
-                  <div class="stock-name">Catalyst: ${escapeHtml(item.key_catalyst || "Data unavailable")}</div>
-                </td>
-                <td class="price">${money(price.live)}</td>
-                <td class="${changeClass}">${change == null ? "N/A" : `${number(change, 2)}%`}</td>
+                <th>STOCK</th>
+                <th>VERDICT</th>
+                <th>CONFIDENCE</th>
+                <th>JUDGE'S REASONING</th>
+                <th>PRICE</th>
+                <th>DAY CHANGE</th>
               </tr>
-              <tr>
-                <td colspan="6">
-                  <details class="analysis-details" ${openAnalyses.has(`View agent analysis for ${item.symbol}`) ? "open" : ""}>
-                    <summary>View agent analysis for ${escapeHtml(item.symbol)}</summary>
-                    <div class="analysis-grid">
-                      <div class="analysis-card">
-                        <strong>Bull case · ${scoreValue(bull.score)} · ${debateSource}</strong>
-                        <ul>${reasonsList(bull.reasons)}</ul>
-                      </div>
-                      <div class="analysis-card">
-                        <strong>Bear case · ${scoreValue(bear.score)} · ${debateSource}</strong>
-                        <ul>${reasonsList(bear.reasons)}</ul>
-                      </div>
-                      <div class="analysis-card">
-                        <strong>Technician · ${scoreValue(technician.score)} · Rule-based</strong>
-                        <ul>${reasonsList(technician.reasons)}</ul>
-                      </div>
-                      <div class="analysis-card">
-                        <strong>Fundamentalist · ${scoreValue(fundamentalist.score)} · Rule-based</strong>
-                        <ul>${reasonsList(fundamentalist.reasons)}</ul>
-                      </div>
-                      <div class="analysis-card">
-                        <strong>Newsdesk · ${scoreValue(newsdesk.score)} · Rule-based</strong>
-                        <ul>${reasonsList(newsdesk.reasons)}</ul>
-                      </div>
-                    </div>
-                    <p class="stock-name">
-  Bull, Bear and Judge use ${escapeHtml(debateSource)}.
-  Technician, Fundamentalist and Newsdesk use rule-based analysis
-  of the selected evidence bundle.
-  Demo figures are synthetic, not live market data.
-</p>
-                  </details>
-                </td>
-              </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>`;
-}
+            </thead>
+            <tbody>
+              ${verdicts.map((item) => {
+                const verdict = ["BUY", "WATCH", "AVOID"].includes(item.verdict)
+                  ? item.verdict : "WATCH";
+                const badgeClass = verdict === "BUY" ? "badge-buy"
+                  : verdict === "AVOID" ? "badge-avoid" : "badge-watch";
+                const price = item.price || {};
+                const change = price.day_change_pct;
+                const changeClass = Number(change) > 0 ? "positive"
+                  : Number(change) < 0 ? "negative" : "";
+                const scores = item.scores || {};
+                const bull = scores.Bull || {};
+                const bear = scores.Bear || {};
+                const technician = scores.Technician || {};
+                const fundamentalist = scores.Fundamentalist || {};
+                const newsdesk = scores.Newsdesk || {};
+                const ragSources = Array.isArray(item.rag_sources) ? item.rag_sources : [];
+                const sourceMap = {};
+                ragSources.forEach(src => {
+                  if (src && src.source_id) sourceMap[src.source_id] = src;
+                });
 
+                const debateSource = item.llm_used
+                  ? "LLM AI"
+                  : "Rule-based fallback";
+                const fundSource = fundamentalist.llm_used
+                  ? "Rule-based + LLM"
+                  : "Rule-based";
+                const newsSource = newsdesk.llm_used
+                  ? "Rule-based + LLM"
+                  : "Rule-based";
+
+                const reasonsList = (reasons) =>
+                  Array.isArray(reasons) && reasons.length
+                    ? reasons.map(reason => `<li>${linkifyRagIds(reason, sourceMap)}</li>`).join("")
+                    : "<li>No specific reasons available.</li>";
+
+                const scoreValue = value =>
+                  value == null ? "N/A" : `${number(value, 0)}/100`;
+
+                const summaryKey = `View agent analysis for ${item.symbol}`;
+
+                const fundStructuredHtml = fundamentalist.llm_used ? `
+                  ${fundamentalist.summary ? `<p class="analysis-summary">${linkifyRagIds(fundamentalist.summary, sourceMap)}</p>` : ""}
+                  ${Array.isArray(fundamentalist.strengths) && fundamentalist.strengths.length ? `<div class="analysis-subhead">Strengths</div><ul>${reasonsList(fundamentalist.strengths)}</ul>` : ""}
+                  ${Array.isArray(fundamentalist.risks) && fundamentalist.risks.length ? `<div class="analysis-subhead">Risks</div><ul>${reasonsList(fundamentalist.risks)}</ul>` : ""}
+                  ${Array.isArray(fundamentalist.growth_opportunities) && fundamentalist.growth_opportunities.length ? `<div class="analysis-subhead">Growth opportunities</div><ul>${reasonsList(fundamentalist.growth_opportunities)}</ul>` : ""}
+                  ${Array.isArray(fundamentalist.data_gaps) && fundamentalist.data_gaps.length ? `<div class="analysis-subhead">Data gaps</div><ul>${reasonsList(fundamentalist.data_gaps)}</ul>` : ""}
+                  <div class="analysis-subhead">Rule-based factors</div>
+                ` : "";
+
+                const newsStructuredHtml = newsdesk.llm_used ? `
+                  ${newsdesk.summary ? `<p class="analysis-summary">${linkifyRagIds(newsdesk.summary, sourceMap)}</p>` : ""}
+                  ${Array.isArray(newsdesk.positive_developments) && newsdesk.positive_developments.length ? `<div class="analysis-subhead">Positive developments</div><ul>${reasonsList(newsdesk.positive_developments)}</ul>` : ""}
+                  ${Array.isArray(newsdesk.negative_developments) && newsdesk.negative_developments.length ? `<div class="analysis-subhead">Negative developments</div><ul>${reasonsList(newsdesk.negative_developments)}</ul>` : ""}
+                  ${newsdesk.potential_impact ? `<div class="analysis-subhead">Potential impact</div><p class="analysis-summary">${linkifyRagIds(newsdesk.potential_impact, sourceMap)}</p>` : ""}
+                  ${Array.isArray(newsdesk.data_gaps) && newsdesk.data_gaps.length ? `<div class="analysis-subhead">Data gaps</div><ul>${reasonsList(newsdesk.data_gaps)}</ul>` : ""}
+                  <div class="analysis-subhead">Rule-based factors</div>
+                ` : "";
+
+                const ragHtml = ragSources.length ? `
+                  <div class="analysis-card rag-sources-card">
+                    <div class="analysis-card-head">
+                      <strong>RAG evidence sources (${ragSources.length})</strong>
+                      <span class="mini-badge">Hybrid FAISS + BM25 + RRF</span>
+                    </div>
+                    ${ragSources.map(src => {
+                      const href = safeHttpUrl(src.source_url);
+                      const tierBadge = src.source_tier === 3
+                        ? `<span class="mini-badge official">Official · Tier 3</span>`
+                        : `<span class="mini-badge thirdparty">Third-party · Tier ${escapeHtml(src.source_tier ?? 1)}</span>`;
+                      const docLabel = escapeHtml(src.document || src.source_url || "Research document");
+                      const titleEl = href
+                        ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${docLabel}</a>`
+                        : `<span>${docLabel}</span>`;
+                      const metaParts = [
+                        src.company,
+                        src.section,
+                        src.page ? `Page ${src.page}` : null,
+                        src.publication_date ? `Date: ${src.publication_date}` : null
+                      ].filter(Boolean).map(escapeHtml).join(" · ");
+                      return `
+                        <div class="rag-source-item">
+                          <span class="cite-chip">${escapeHtml(src.source_id)}</span>
+                          ${titleEl} ${tierBadge}
+                          ${metaParts ? `<div class="stock-name">${metaParts}</div>` : ""}
+                        </div>`;
+                    }).join("")}
+                  </div>` : `
+                  <div class="analysis-card rag-sources-card">
+                    <div class="analysis-card-head">
+                      <strong>RAG evidence sources</strong>
+                      <span class="mini-badge thirdparty">None retrieved</span>
+                    </div>
+                    <div class="stock-name">No external RAG document chunks were attached to this verdict.</div>
+                  </div>`;
+
+                return `
+                  <tr>
+                    <td>
+                      <div class="stock-symbol">${escapeHtml(item.symbol)}</div>
+                      <div class="stock-name">${escapeHtml(item.name || item.symbol)}</div>
+                    </td>
+                    <td><span class="badge ${badgeClass}">${verdict}</span></td>
+                    <td><span class="confidence">${number(item.confidence, 0)}/10</span></td>
+                    <td>
+                      <div class="rationale">${linkifyRagIds(item.rationale || "Data unavailable", sourceMap)}</div>
+                      <div class="stock-name">Catalyst: ${escapeHtml(item.key_catalyst || "Data unavailable")}</div>
+                    </td>
+                    <td class="price">${money(price.live)}</td>
+                    <td class="${changeClass}">${change == null ? "N/A" : `${number(change, 2)}%`}</td>
+                  </tr>
+                  <tr>
+                    <td colspan="6">
+                      <details class="analysis-details" data-prefix="${prefix}" ${openAnalyses.has(summaryKey) ? "open" : ""}>
+                        <summary>${escapeHtml(summaryKey)}</summary>
+                        <div class="analysis-grid">
+                          <div class="analysis-card">
+                            <div class="analysis-card-head">
+                              <strong>Bull case · ${scoreValue(bull.score)}</strong>
+                              <span class="mini-badge">${escapeHtml(debateSource)}</span>
+                            </div>
+                            <ul>${reasonsList(bull.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head">
+                              <strong>Bear case · ${scoreValue(bear.score)}</strong>
+                              <span class="mini-badge">${escapeHtml(debateSource)}</span>
+                            </div>
+                            <ul>${reasonsList(bear.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head">
+                              <strong>Technician · ${scoreValue(technician.score)}</strong>
+                              <span class="mini-badge thirdparty">Rule-based</span>
+                            </div>
+                            <ul>${reasonsList(technician.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head">
+                              <strong>Fundamentalist · ${scoreValue(fundamentalist.score)}</strong>
+                              <span class="mini-badge ${fundamentalist.llm_used ? "" : "thirdparty"}">${escapeHtml(fundSource)}</span>
+                            </div>
+                            ${fundStructuredHtml}
+                            <ul>${reasonsList(fundamentalist.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head">
+                              <strong>Newsdesk · ${scoreValue(newsdesk.score)}</strong>
+                              <span class="mini-badge ${newsdesk.llm_used ? "" : "thirdparty"}">${escapeHtml(newsSource)}</span>
+                            </div>
+                            ${newsStructuredHtml}
+                            <ul>${reasonsList(newsdesk.reasons)}</ul>
+                          </div>
+                          ${ragHtml}
+                        </div>
+                        <p class="stock-name">
+                          Engine: ${escapeHtml(item.analysis_engine || debateSource)} ·
+                          Source: ${escapeHtml(item.data_source || "Unavailable")}
+                        </p>
+                      </details>
+                    </td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderVerdicts(verdicts = []) {
+      const signature = JSON.stringify(verdicts);
+      if (signature === lastVerdictsSignature) return;
+      lastVerdictsSignature = signature;
+
+      const openAnalyses = new Set(
+        [...document.querySelectorAll('#verdictContent .analysis-details[open]')].map(
+          details => details.querySelector("summary")?.textContent
+        )
+      );
+      $("verdictCount").textContent =
+        `${verdicts.length} stock${verdicts.length === 1 ? "" : "s"} analyzed`;
+
+      if (!verdicts.length) {
+        $("verdictContent").innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">⌕</div>
+            <strong>No research results yet</strong>
+            Start a demo or live run to inspect the evidence, agent debate, and verdict feed.
+          </div>`;
+        return;
+      }
+
+      $("verdictContent").innerHTML = buildVerdictTableHtml(verdicts, openAnalyses, "live");
+    }
+
+    function scheduleNextPoll(isRunning) {
+      if (pollTimer) clearTimeout(pollTimer);
+      const delayMs = document.hidden ? 15000 : (isRunning ? 1000 : 10000);
+      pollTimer = setTimeout(pollStatus, delayMs);
+    }
 
     function renderStatus(data) {
-            // Update data disclosure according to the active mode.
       const activeMode = data.mode || $("modeSelect").value;
+      const wasRunning = currentRunning;
+      currentRunning = Boolean(data.running);
 
       if (activeMode === "live") {
         $("dataDisclosure").textContent =
-          "Live mode uses the latest available daily market data from Yahoo Finance and company news from Google News RSS. News sentiment is keyword-based and analysis is rule-based. Data may be delayed or unavailable. This is not financial advice or a recommendation to trade. No orders are placed.";
+          "Live mode uses the latest available daily market data from Yahoo Finance, company news from Google News RSS, and dynamic RAG document evidence. When configured, LLM agents debate with deterministic fallback. Data may be delayed or unavailable. This is not financial advice or a recommendation to trade. No orders are placed.";
       } else {
         $("dataDisclosure").textContent =
           "Demo mode uses synthetic evidence for development and UI testing. These prices and verdicts are not live market data, financial advice, or a recommendation to trade. No orders are placed.";
       }
+
       const kpis = data.kpis || {};
       $("universeKpi").textContent = number(kpis.universe, 0);
       $("debateKpi").textContent = number(kpis.in_debate, 0);
@@ -1027,18 +1527,22 @@ const openAnalyses = new Set(
       $("footerData").textContent =
         `Built from ${number(kpis.universe, 0)} stocks · Data time ${data.last_updated || "unavailable"} · Engine: ${data.engine || "not started"}`;
 
-      startButton.disabled = Boolean(data.running);
-      startButton.textContent = data.running ? "⏳ Agents Running…" : "▶ Start Agents";
+      startButton.disabled = currentRunning;
+      startButton.textContent = currentRunning ? "⏳ Agents Running…" : "▶ Start Agents";
 
       if (data.phase === "completed") {
         $("runDescription").textContent =
-          "Run completed. Review the verdicts and evidence.";
-      } else if (data.running) {
+          "Run completed. Review the verdicts, reasoning, and citations.";
+      } else if (currentRunning) {
         $("runDescription").textContent =
           "Agents are processing the selected dataset.";
       } else if (data.phase === "error" && data.error !== lastError) {
         lastError = data.error;
         showAlert(data.error || "The agent run failed.", "error");
+      }
+
+      if (wasRunning && !currentRunning) {
+        loadHistory();
       }
     }
 
@@ -1048,8 +1552,27 @@ const openAnalyses = new Set(
         if (!response.ok) throw new Error("Status endpoint returned HTTP " + response.status);
         const data = await response.json();
         renderStatus(data);
+        scheduleNextPoll(Boolean(data.running));
       } catch (error) {
         showAlert("Cannot reach the Flask service. Make sure app.py is running. " + error.message, "error");
+        scheduleNextPoll(false);
+      }
+    }
+
+    function populateUniverseDropdown(symbols) {
+      const select = $("chatCompany");
+      const previous = select.value;
+      if (!Array.isArray(symbols) || !symbols.length) {
+        select.innerHTML = `<option value="">No symbols configured</option>`;
+        return;
+      }
+      select.innerHTML = symbols.map(item => {
+        const sym = typeof item === "string" ? item : item.symbol;
+        const name = typeof item === "string" ? item : (item.name || item.symbol);
+        return `<option value="${escapeHtml(sym)}">${escapeHtml(name)} (${escapeHtml(sym)})</option>`;
+      }).join("");
+      if (previous && [...select.options].some(opt => opt.value === previous)) {
+        select.value = previous;
       }
     }
 
@@ -1058,23 +1581,153 @@ const openAnalyses = new Set(
         const response = await fetch("/config", { cache: "no-store" });
         if (!response.ok) throw new Error("Config request failed");
         const config = await response.json();
+        appConfig = config;
 
         $("brandName").textContent = config.brand || "TradeVista AI";
         $("footerBrand").textContent =
           `${config.brand || "TradeVista AI"} · Analysis only · No orders placed`;
 
-        
+        const tgBadge = $("telegramBadge");
+        tgBadge.textContent = config.telegram_configured
+          ? "Telegram: Ready"
+          : "Telegram: Not configured";
+        tgBadge.className = "status-pill " + (config.telegram_configured ? "ok" : "warn");
+
+        const threshold = config.confidence_threshold ?? 7;
+        $("thresholdBadge").textContent = `BUY alert ≥ ${threshold}/10`;
+        $("thresholdBadge").className = "status-pill";
+
+        const llmProvider = (config.llm_provider || "none").toLowerCase();
+        const llmBadge = $("llmBadge");
+        llmBadge.textContent = llmProvider === "none"
+          ? "LLM: Fallback only"
+          : `LLM: ${llmProvider}`;
+        llmBadge.className = "status-pill " + (llmProvider === "none" ? "warn" : "ok");
+
+        const ragBadge = $("ragBadge");
+        ragBadge.textContent = config.tavily_configured
+          ? "Web RAG: Live + Cache"
+          : "Web RAG: Cache only";
+        ragBadge.className = "status-pill " + (config.tavily_configured ? "ok" : "warn");
+
+        if (Array.isArray(config.universe) && config.universe.length) {
+          populateUniverseDropdown(config.universe);
+        } else {
+          const uRes = await fetch("/api/universe", { cache: "no-store" });
+          if (uRes.ok) {
+            const uData = await uRes.json();
+            populateUniverseDropdown(uData.symbols || []);
+          }
+        }
       } catch (error) {
         showAlert("Unable to load application configuration: " + error.message, "error");
       }
     }
 
+    async function loadHistory() {
+      const container = $("historyContent");
+      try {
+        const response = await fetch("/history", { cache: "no-store" });
+        if (!response.ok) throw new Error("History request failed");
+        const payload = await response.json();
+        const runs = payload.history || [];
+
+        if (!runs.length) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <strong>No saved research runs yet</strong>
+              Completed runs will be stored in SQLite and listed here.
+            </div>`;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>RUN</th>
+                  <th>STARTED (IST)</th>
+                  <th>MODE</th>
+                  <th>STATUS</th>
+                  <th>ENGINE</th>
+                  <th>STOCKS</th>
+                  <th>BUY</th>
+                  <th>ACTION</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${runs.map(run => {
+                  const st = String(run.status || "unknown").toLowerCase();
+                  const stClass = st === "completed" ? "badge-completed"
+                    : st === "error" ? "badge-error"
+                    : (st === "running" || st === "queued") ? "badge-running"
+                    : "badge-interrupted";
+                  return `
+                    <tr>
+                      <td><strong>#${number(run.id, 0)}</strong></td>
+                      <td>${escapeHtml(run.started_at || "—")}</td>
+                      <td>${escapeHtml(String(run.mode || "demo").toUpperCase())}</td>
+                      <td><span class="badge ${stClass}">${escapeHtml(st.toUpperCase())}</span></td>
+                      <td>${escapeHtml(run.engine || "—")}</td>
+                      <td>${number(run.verdict_count, 0)}</td>
+                      <td>${number(run.buy_count, 0)}</td>
+                      <td><button type="button" class="secondary-button view-run-btn" data-run-id="${escapeHtml(run.id)}">View details</button></td>
+                    </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>`;
+
+        container.querySelectorAll(".view-run-btn").forEach(btn => {
+          btn.addEventListener("click", () => loadHistoryDetail(btn.dataset.runId));
+        });
+      } catch (error) {
+        container.innerHTML = `<div class="empty-state">Unable to load history: ${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function loadHistoryDetail(runId) {
+      const box = $("historyDetail");
+      box.hidden = false;
+      box.innerHTML = `<div class="chat-loading">Loading details for Run #${escapeHtml(runId)}…</div>`;
+      try {
+        const response = await fetch(`/history/${encodeURIComponent(runId)}`, { cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Unable to load run details");
+
+        const run = payload.run || {};
+        const verdicts = payload.verdicts || [];
+
+        box.innerHTML = `
+          <div class="history-detail-header">
+            <div>
+              <strong>Run #${escapeHtml(run.id)} · ${escapeHtml(String(run.mode || "").toUpperCase())} · ${escapeHtml(String(run.status || "").toUpperCase())}</strong>
+              <div class="stock-name">Started: ${escapeHtml(run.started_at || "—")} · Finished: ${escapeHtml(run.finished_at || "—")} · Engine: ${escapeHtml(run.engine || "—")}</div>
+            </div>
+            <button type="button" class="secondary-button" id="closeHistoryDetail">Close</button>
+          </div>
+          ${verdicts.length
+            ? buildVerdictTableHtml(verdicts, new Set(), "history")
+            : `<div class="stock-name">No stock verdicts were recorded for this run.</div>`
+          }`;
+
+        $("closeHistoryDetail").addEventListener("click", () => {
+          box.hidden = true;
+          box.innerHTML = "";
+        });
+        box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (error) {
+        box.innerHTML = `<div class="alert show error">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    $("refreshHistoryButton").addEventListener("click", loadHistory);
+
     startButton.addEventListener("click", async () => {
       clearAlert();
       lastError = null;
-
       const mode = $("modeSelect").value;
-      
 
       startButton.disabled = true;
       startButton.textContent = "Starting…";
@@ -1088,16 +1741,14 @@ const openAnalyses = new Set(
         });
 
         const result = await response.json();
-
         if (!response.ok) {
           throw new Error(result.error || "Unable to start the agents.");
         }
 
-        showAlert(
-    `${mode.toUpperCase()} run ${result.run_id} started.`,
-    "info"
-);
+        showAlert(`${mode.toUpperCase()} run #${result.run_id} started.`, "info");
+        currentRunning = true;
         await pollStatus();
+        loadHistory();
       } catch (error) {
         showAlert(error.message, "error");
         startButton.disabled = false;
@@ -1115,14 +1766,14 @@ const openAnalyses = new Set(
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Unable to send the daily summary.");
         if (typeof result.stocks_analyzed !== "number") {
-  showAlert(result.message || "Today's daily summary was already sent.", "info");
-} else {
-  const counts = result.counts || {};
-  showAlert(
-    `Daily summary sent! ${result.stocks_analyzed} analyses · BUY ${counts.BUY || 0} · WATCH ${counts.WATCH || 0} · AVOID ${counts.AVOID || 0}.`,
-    "info"
-  );
-}
+          showAlert(result.message || "Today's daily summary was already sent.", "info");
+        } else {
+          const counts = result.counts || {};
+          showAlert(
+            `Daily summary sent! ${result.stocks_analyzed} analyses · BUY ${counts.BUY || 0} · WATCH ${counts.WATCH || 0} · AVOID ${counts.AVOID || 0}.`,
+            "info"
+          );
+        }
       } catch (error) {
         showAlert(error.message, "error");
       } finally {
@@ -1131,160 +1782,178 @@ const openAnalyses = new Set(
       }
     });
 
+    // Floating chatbot toggle
+    const chatSection = $("chatSection");
+    const chatFab = $("chatFab");
+    const chatCloseFloat = $("chatCloseFloat");
 
-const chatForm = $("chatForm");
-const chatInput = $("chatInput");
-const chatMessages = $("chatMessages");
-const chatSendButton = $("chatSendButton");
+    function setFloatingChat(open) {
+      chatSection.classList.toggle("floating-open", open);
+      chatFab.setAttribute("aria-expanded", String(open));
+      if (open) $("chatInput").focus();
+    }
 
-function addChatMessage(content, type = "assistant", citations = []) {
-  const message = document.createElement("div");
-  message.className = `chat-message ${type}`;
+    chatFab.addEventListener("click", () => {
+      const willOpen = !chatSection.classList.contains("floating-open");
+      setFloatingChat(willOpen);
+    });
 
-  const heading = document.createElement("strong");
-  heading.textContent = type === "user" ? "You" : "TradeVista AI";
+    chatCloseFloat.addEventListener("click", () => setFloatingChat(false));
 
-  const paragraph = document.createElement("p");
-  paragraph.textContent = content;
+    const chatForm = $("chatForm");
+    const chatInput = $("chatInput");
+    const chatMessages = $("chatMessages");
+    const chatSendButton = $("chatSendButton");
 
-  message.appendChild(heading);
-  message.appendChild(paragraph);
+    function addChatMessage(content, type = "assistant", citations = [], meta = null) {
+      const message = document.createElement("div");
+      message.className = `chat-message ${type}`;
 
-  if (type === "assistant" && citations.length) {
-    const citationBox = document.createElement("div");
-    citationBox.className = "chat-citations";
+      const heading = document.createElement("strong");
+      heading.textContent = type === "user" ? "You" : "TradeVista AI";
+      message.appendChild(heading);
 
-    const citationHeading = document.createElement("strong");
-    citationHeading.textContent = "Sources";
-    citationBox.appendChild(citationHeading);
+      if (type === "assistant") {
+        const mdContainer = document.createElement("div");
+        mdContainer.className = "chat-md";
+        mdContainer.innerHTML = renderSafeMarkdown(content, citations);
+        message.appendChild(mdContainer);
+      } else {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = content;
+        message.appendChild(paragraph);
+      }
 
-    citations.forEach((citation, index) => {
-      const source = document.createElement("div");
+      if (type === "assistant" && Array.isArray(citations) && citations.length) {
+        const citationBox = document.createElement("div");
+        citationBox.className = "chat-citations";
 
-      const link = document.createElement("a");
-      link.textContent =
-        `[${index + 1}] ${citation.document || "Research document"}`;
+        const citationHeading = document.createElement("strong");
+        citationHeading.textContent = "Sources";
+        citationBox.appendChild(citationHeading);
 
-      const url = citation.source_url;
+        citations.forEach((citation, index) => {
+          const source = document.createElement("div");
+          const nums = Array.isArray(citation.source_numbers) && citation.source_numbers.length
+            ? citation.source_numbers.join(", ")
+            : String(citation.source_number || (index + 1));
 
-      if (url) {
-        try {
-          const parsedUrl = new URL(url);
+          const link = document.createElement("a");
+          link.textContent = `[${nums}] ${citation.document || "Research document"}`;
 
-          if (parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:") {
-            link.href = parsedUrl.href;
+          const href = safeHttpUrl(citation.source_url);
+          if (href) {
+            link.href = href;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
           }
-        } catch {
-          link.removeAttribute("href");
-        }
+          source.appendChild(link);
+
+          const details = document.createElement("div");
+          details.textContent = [
+            citation.source_credibility || (citation.source_tier === 3 ? "Official" : "Third-party"),
+            citation.company,
+            citation.page ? `Page ${citation.page}` : null,
+            citation.section,
+            citation.publication_date ? `Date: ${citation.publication_date}` : null
+          ].filter(Boolean).join(" · ");
+          source.appendChild(details);
+          citationBox.appendChild(source);
+        });
+
+        message.appendChild(citationBox);
       }
 
-      source.appendChild(link);
+      if (type === "assistant" && meta && meta.retrieval_mode) {
+        const note = document.createElement("div");
+        note.className = "stock-name";
+        note.style.marginTop = "6px";
+        note.textContent = `Retrieval mode: ${meta.retrieval_mode}`;
+        message.appendChild(note);
+      }
 
-      const details = document.createElement("div");
-      details.textContent = [
-        citation.company,
-        citation.page ? `Page ${citation.page}` : null,
-        citation.section
-      ].filter(Boolean).join(" · ");
-
-      source.appendChild(details);
-      citationBox.appendChild(source);
-    });
-
-    message.appendChild(citationBox);
-  }
-
-  chatMessages.appendChild(message);
-  chatMessages.scrollTop = chatMessages.scrollHeight;
-
-  return message;
-}
-
-async function askResearchAssistant(question) {
-  const symbol = $("chatCompany").value;
-
-  if (!question.trim()) return;
-
-  addChatMessage(question, "user");
-
-  chatInput.value = "";
-  chatSendButton.disabled = true;
-  chatSendButton.textContent = "Thinking...";
-
-  const loadingMessage = addChatMessage(
-    "Searching company documents and preparing an evidence-based answer...",
-    "assistant"
-  );
-
-  loadingMessage.classList.add("chat-loading");
-
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        symbol: symbol,
-        question: question
-      })
-    });
-
-    const result = await response.json();
-
-    loadingMessage.remove();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Unable to process your question.");
+      chatMessages.appendChild(message);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      return message;
     }
 
-    if (result.insufficient_evidence) {
-      addChatMessage(
-        "I couldn't find sufficient supporting information in the available documents to answer this question reliably.",
-        "assistant",
-        result.citations || []
+    async function askResearchAssistant(question) {
+      const symbol = $("chatCompany").value;
+      if (!question.trim()) return;
+      if (!symbol) {
+        addChatMessage("Please wait for the stock universe to load and select a company.", "assistant");
+        return;
+      }
+
+      addChatMessage(question, "user");
+      chatInput.value = "";
+      chatSendButton.disabled = true;
+      chatSendButton.textContent = "Thinking…";
+
+      const loadingMessage = addChatMessage(
+        "Searching company documents and preparing an evidence-based answer…",
+        "assistant"
       );
-    } else {
-      addChatMessage(
-        result.answer || "No answer was generated.",
-        "assistant",
-        result.citations || []
-      );
+      loadingMessage.classList.add("chat-loading");
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ symbol, question })
+        });
+
+        const result = await response.json();
+        loadingMessage.remove();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Unable to process your question.");
+        }
+
+        if (result.insufficient_evidence) {
+          addChatMessage(
+            result.answer || "I couldn't find sufficient supporting information in the available documents to answer this question reliably.",
+            "assistant",
+            result.citations || [],
+            { retrieval_mode: result.retrieval_mode }
+          );
+        } else {
+          addChatMessage(
+            result.answer || "No answer was generated.",
+            "assistant",
+            result.citations || [],
+            { retrieval_mode: result.retrieval_mode }
+          );
+        }
+      } catch (error) {
+        loadingMessage.remove();
+        addChatMessage("Sorry, something went wrong: " + error.message, "assistant");
+      } finally {
+        chatSendButton.disabled = false;
+        chatSendButton.textContent = "Ask AI →";
+        chatInput.focus();
+      }
     }
 
-  } catch (error) {
-    loadingMessage.remove();
+    chatForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      askResearchAssistant(chatInput.value);
+    });
 
-    addChatMessage(
-      "Sorry, something went wrong: " + error.message,
-      "assistant"
-    );
-  } finally {
-    chatSendButton.disabled = false;
-    chatSendButton.textContent = "Ask AI →";
-    chatInput.focus();
-  }
-}
+    document.querySelectorAll(".suggestion-button").forEach(button => {
+      button.addEventListener("click", () => {
+        askResearchAssistant(button.dataset.question);
+      });
+    });
 
-chatForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  askResearchAssistant(chatInput.value);
-});
-
-document.querySelectorAll(".suggestion-button").forEach(button => {
-  button.addEventListener("click", () => {
-    askResearchAssistant(button.dataset.question);
-  });
-});
-
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) pollStatus();
+    });
 
     createAgentCards();
     loadConfig();
+    loadHistory();
     pollStatus();
-    setInterval(pollStatus, 500);
   </script>
 </body>
 </html>

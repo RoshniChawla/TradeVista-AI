@@ -34,15 +34,26 @@ class SourceDiscovery:
         with open(UNIVERSE_PATH, "r", encoding="utf-8") as file:
             self.universe = json.load(file)["symbols"]
 
-        self.api_key = os.getenv("TAVILY_API_KEY")
+        self.api_key = (os.getenv("TAVILY_API_KEY") or "").strip() or None
 
-        if not self.api_key:
-            raise ValueError("TAVILY_API_KEY missing from .env")
+    def is_configured(self):
+        return bool(self.api_key)
+
+    @staticmethod
+    def _normalize_symbol(symbol):
+        if not isinstance(symbol, str):
+            return ""
+        cleaned = symbol.strip().upper()
+        for suffix in (".NS", ".BO"):
+            if cleaned.endswith(suffix):
+                cleaned = cleaned[:-len(suffix)]
+        return cleaned.strip()
 
     def get_company(self, symbol):
+        target = self._normalize_symbol(symbol)
 
         for company in self.universe:
-            if company["symbol"].upper() == symbol.upper():
+            if self._normalize_symbol(company["symbol"]) == target:
                 return company
 
         raise ValueError(f"Unknown stock symbol: {symbol}")
@@ -139,9 +150,12 @@ class SourceDiscovery:
         return relevance + reliability_boost.get(tier, -0.5)
 
     def search_web(self, query):
+        api_key = self.api_key or (os.getenv("TAVILY_API_KEY") or "").strip()
+        if not api_key:
+            raise RuntimeError("TAVILY_API_KEY is not configured; skipping web discovery.")
 
         payload = {
-            "api_key": self.api_key,
+            "api_key": api_key,
             "query": query,
             "search_depth": "advanced",
             "max_results": 5,
@@ -159,7 +173,7 @@ class SourceDiscovery:
         return response.json().get("results", [])
 
     def discover(self, symbol, question):
-
+        symbol = self._normalize_symbol(symbol)
         company = self.get_company(symbol)
         queries = self.build_queries(symbol, question)
 

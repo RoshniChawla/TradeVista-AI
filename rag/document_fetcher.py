@@ -9,7 +9,6 @@ from urllib.parse import urlparse, urljoin
 import pymupdf
 import requests
 from bs4 import BeautifulSoup
-from sympy import content
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -126,9 +125,8 @@ class DocumentFetcher:
             response.close()
             
         
-        def _extract_publication_date(self, soup):
-            """Extract publication date from common HTML metadata fields."""
-
+    def _extract_publication_date(self, soup):
+        """Extract publication date from common HTML metadata fields."""
         if not soup:
             return None
 
@@ -138,36 +136,36 @@ class DocumentFetcher:
             "date",
             "publishdate",
             "pubdate",
-            "DC.date"
+            "DC.date",
         ]
 
         for name in meta_names:
             tag = soup.find("meta", attrs={"property": name})
-
             if not tag:
                 tag = soup.find("meta", attrs={"name": name})
-
             if tag and tag.get("content"):
                 return tag["content"].strip()
 
         # Check structured JSON-LD metadata.
         import json
 
-        for script in soup.find_all(
-            "script", type="application/ld+json"
-        ):
+        for script in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(script.string or script.get_text())
-
-                if isinstance(data, dict):
-                    date = (
-                        data.get("datePublished")
-                        or data.get("dateCreated")
-                    )
-
+                items = data if isinstance(data, list) else [data]
+                for entry in items:
+                    if not isinstance(entry, dict):
+                        continue
+                    date = entry.get("datePublished") or entry.get("dateCreated")
                     if date:
                         return str(date)
-
+                    graph = entry.get("@graph")
+                    if isinstance(graph, list):
+                        for node in graph:
+                            if isinstance(node, dict):
+                                node_date = node.get("datePublished") or node.get("dateCreated")
+                                if node_date:
+                                    return str(node_date)
             except (ValueError, TypeError):
                 continue
 

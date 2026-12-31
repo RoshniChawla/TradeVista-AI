@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import threading
 
 from rag.source_discovery import SourceDiscovery
 from rag.document_fetcher import DocumentFetcher
@@ -7,7 +8,6 @@ from rag.cache_manager import DocumentCache
 from rag.ingestion import ingest_fetched_document
 from rag.retrieval import HybridRetriever
 from rag.generator import RAGGenerator
-import re
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -20,6 +20,7 @@ DYNAMIC_INDEX_NAME = "tradevista_dynamic"
 class DynamicRAGPipeline:
 
     def __init__(self, max_sources=3):
+        self._lock = threading.RLock()
 
         self.discovery = SourceDiscovery()
         self.fetcher = DocumentFetcher()
@@ -35,17 +36,27 @@ class DynamicRAGPipeline:
 
         self.max_sources = max_sources
 
+    @staticmethod
+    def _normalize_symbol(symbol):
+        if not isinstance(symbol, str):
+            return ""
+        cleaned = symbol.strip().upper()
+        for suffix in (".NS", ".BO"):
+            if cleaned.endswith(suffix):
+                cleaned = cleaned[:-len(suffix)]
+        return cleaned.strip()
+
     def _load_dynamic_index(self):
-        """Load the persistent dynamic index when available."""
+        """Load the persistent dynamic index when available (supports JSON or legacy pickle BM25)."""
 
-        index_files = [
-            INDEX_DIR / f"{DYNAMIC_INDEX_NAME}.faiss",
-            INDEX_DIR / f"{DYNAMIC_INDEX_NAME}_documents.json",
-            INDEX_DIR / f"{DYNAMIC_INDEX_NAME}_bm25.pkl"
-        ]
+        faiss_path = INDEX_DIR / f"{DYNAMIC_INDEX_NAME}.faiss"
+        docs_path = INDEX_DIR / f"{DYNAMIC_INDEX_NAME}_documents.json"
+        bm25_json = INDEX_DIR / f"{DYNAMIC_INDEX_NAME}_bm25.json"
+        bm25_pkl = INDEX_DIR / f"{DYNAMIC_INDEX_NAME}_bm25.pkl"
 
-        if all(path.exists() for path in index_files):
-            self.retriever.load_index(DYNAMIC_INDEX_NAME)
+        if faiss_path.exists() and docs_path.exists() and (bm25_json.exists() or bm25_pkl.exists()):
+            with self._lock:
+                self.retriever.load_index(DYNAMIC_INDEX_NAME)
             print("Dynamic index loaded.")
         else:
             print("No dynamic index found. Starting with an empty index.")
@@ -69,6 +80,11 @@ class DynamicRAGPipeline:
 
             self.cache.save(document)
 
+        # Fallback to discovery published_date if fetcher didn't extract one.
+        if not document.get("publication_date") and source.get("published_date"):
+            document = dict(document)
+            document["publication_date"] = source["published_date"]
+
         # Convert HTML/PDF into standardized chunks.
         chunks = ingest_fetched_document(
             document=document,
@@ -78,41 +94,75 @@ class DynamicRAGPipeline:
             source_tier=source.get("source_tier", 1)
         )
 
-        # Add only chunks that are not already indexed.
-        added = self.retriever.add_documents(chunks)
+        # Add only chunks that are not already indexed (thread-safe).
+        with self._lock:
+            added = self.retriever.add_documents(chunks)
 
         print(f"Chunks generated: {len(chunks)}")
         print(f"New chunks indexed: {added}")
 
         return len(chunks)
-    
-    
+
     def _needs_fresh_discovery(self, question):
-            """Check whether a query requires fresh web discovery."""
+        """Check whether a query requires fresh web discovery."""
 
-            question_lower = question.lower()
+        question_lower = question.lower()
 
-            freshness_terms = [
-                "latest",
-                "current",
-                "currently",
-                "recent",
-                "today",
-                "this quarter",
-                "this year",
-                "latest results",
-                "quarterly results",
-                "recent announcements",
-                "latest announcement",
-                "current financial performance"
-            ]
+        freshness_terms = [
+            "latest",
+            "current",
+            "currently",
+            "recent",
+            "today",
+            "this quarter",
+            "this year",
+            "latest results",
+            "quarterly results",
+            "recent announcements",
+            "latest announcement",
+            "current financial performance"
+        ]
 
-            return any(
-                term in question_lower
-                for term in freshness_terms
+        return any(
+            term in question_lower
+            for term in freshness_terms
+        )
+
+    def _discover_and_index(self, symbol, company, question):
+        """Run web discovery if configured; degrade gracefully to cache otherwise."""
+        processed = 0
+        errors = []
+
+        if not self.discovery.is_configured():
+            errors.append(
+                "Web discovery skipped: TAVILY_API_KEY is not configured. Using cached documents only."
             )
+            return processed, errors
 
+        try:
+            sources = self.discovery.discover(
+                symbol=symbol,
+                question=question
+            )
+        except Exception as error:
+            errors.append(f"Source discovery failed: {error}")
+            return processed, errors
 
+        for source in sources[:self.max_sources]:
+            try:
+                self._process_source(source, company)
+                processed += 1
+            except Exception as error:
+                errors.append(
+                    f"Could not process {source.get('url', '')}: {error}"
+                )
+
+        if processed > 0:
+            with self._lock:
+                if self.retriever.index is not None:
+                    self.retriever.save_index(DYNAMIC_INDEX_NAME)
+
+        return processed, errors
 
     def retrieve_evidence(self, symbol, question, top_k=10):
         """Retrieve a shared evidence bundle for multi-agent analysis."""
@@ -120,7 +170,7 @@ class DynamicRAGPipeline:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question cannot be empty.")
 
-        symbol = symbol.strip().upper()
+        symbol = self._normalize_symbol(symbol)
         question = question.strip()
 
         company = self.discovery.get_company(symbol)
@@ -128,13 +178,14 @@ class DynamicRAGPipeline:
         # First, retrieve existing indexed evidence.
         cached_results = []
 
-        if self.retriever.index is not None:
-            cached_results = self.retriever.search(
-                query=question,
-                top_k=top_k,
-                symbol=symbol,
-                candidate_k=150
-            )
+        with self._lock:
+            if self.retriever.index is not None:
+                cached_results = self.retriever.search(
+                    query=question,
+                    top_k=top_k,
+                    symbol=symbol,
+                    candidate_k=150
+                )
 
         needs_fresh = self._needs_fresh_discovery(question)
 
@@ -145,36 +196,23 @@ class DynamicRAGPipeline:
         # Discover more sources when evidence is insufficient
         # or the question explicitly requires fresh information.
         if len(cached_results) < top_k or needs_fresh:
-
-            retrieval_mode = "cache_and_discovery"
-
-            sources = self.discovery.discover(
-                symbol=symbol,
-                question=question
-            )
-
-            for source in sources[:self.max_sources]:
-                try:
-                    self._process_source(source, company)
-                    processed += 1
-                except Exception as error:
-                    errors.append(
-                        f"Could not process {source.get('url', '')}: {error}"
-                    )
-
-            if self.retriever.index is not None:
-                self.retriever.save_index(DYNAMIC_INDEX_NAME)
-
-        # Retrieve the final shared evidence bundle.
-        results = []
-
-        if self.retriever.index is not None:
-            results = self.retriever.search(
-                query=question,
-                top_k=top_k,
-                symbol=symbol,
-                candidate_k=150
-            )
+            processed, errors = self._discover_and_index(symbol, company, question)
+            if processed > 0:
+                retrieval_mode = "cache_and_discovery"
+                with self._lock:
+                    if self.retriever.index is not None:
+                        results = self.retriever.search(
+                            query=question,
+                            top_k=top_k,
+                            symbol=symbol,
+                            candidate_k=150
+                        )
+                    else:
+                        results = []
+            else:
+                results = cached_results
+        else:
+            results = cached_results
 
         return {
             "symbol": symbol,
@@ -187,14 +225,14 @@ class DynamicRAGPipeline:
             "insufficient_evidence": len(results) == 0
         }
 
-    
     def ask(self, symbol, question, top_k=5):
-        """Cache-first dynamic RAG workflow."""
+        """Cache-first dynamic RAG workflow (avoids redundant double retrieval)."""
 
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question cannot be empty.")
 
-        symbol = symbol.strip().upper()
+        symbol = self._normalize_symbol(symbol)
+        question = question.strip()
         company = self.discovery.get_company(symbol)
 
         print(f"\nCompany: {company['name']}")
@@ -203,18 +241,18 @@ class DynamicRAGPipeline:
         # 1. Search existing indexed evidence first.
         cached_results = []
 
-        if self.retriever.index is not None:
-            cached_results = self.retriever.search(
-                query=question,
-                top_k=top_k,
-                symbol=symbol,
-                candidate_k=150
-            )
+        with self._lock:
+            if self.retriever.index is not None:
+                cached_results = self.retriever.search(
+                    query=question,
+                    top_k=top_k,
+                    symbol=symbol,
+                    candidate_k=150
+                )
 
         print(f"\nCached relevant chunks found: {len(cached_results)}")
 
-        # 2. Reuse cached evidence when sufficient.
-        # Otherwise discover additional sources.
+        # 2. Reuse cached evidence when sufficient (passing chunks directly to generator).
         needs_fresh_discovery = self._needs_fresh_discovery(question)
 
         if len(cached_results) >= top_k and not needs_fresh_discovery:
@@ -223,7 +261,8 @@ class DynamicRAGPipeline:
             result = self.generator.ask(
                 question=question,
                 symbol=symbol,
-                top_k=top_k
+                top_k=top_k,
+                retrieved_chunks=cached_results
             )
 
             result["retrieval_mode"] = "cache"
@@ -232,40 +271,35 @@ class DynamicRAGPipeline:
 
             return result
 
-        # 3. Discover additional sources.
+        # 3. Discover additional sources if Tavily is configured.
         print("\nDiscovering additional sources...")
 
-        sources = self.discovery.discover(
-            symbol=symbol,
-            question=question
-        )
+        processed, errors = self._discover_and_index(symbol, company, question)
 
-        processed = 0
-        errors = []
-
-        for source in sources[:self.max_sources]:
-            try:
-                self._process_source(source, company)
-                processed += 1
-
-            except Exception as error:
-                message = (
-                    f"Could not process {source.get('url', '')}: {error}"
-                )
-                print(message)
-                errors.append(message)
-
-        # 4. Persist updated index.
-        if self.retriever.index is not None:
-            self.retriever.save_index(DYNAMIC_INDEX_NAME)
+        # 4. Re-search only if new sources were added; otherwise reuse cached_results.
+        if processed > 0:
+            with self._lock:
+                if self.retriever.index is not None:
+                    final_chunks = self.retriever.search(
+                        query=question,
+                        top_k=top_k,
+                        symbol=symbol,
+                        candidate_k=150
+                    )
+                else:
+                    final_chunks = []
+            retrieval_mode = "cache_and_discovery"
+        else:
+            final_chunks = cached_results
+            retrieval_mode = "cache" if cached_results else "web_discovery"
 
         # 5. Generate grounded answer.
-        if self.retriever.index is None:
+        if not final_chunks:
             return {
                 "answer": "No usable document evidence was found.",
                 "citations": [],
                 "insufficient_evidence": True,
-                "retrieval_mode": "web_discovery",
+                "retrieval_mode": retrieval_mode,
                 "sources_processed": processed,
                 "errors": errors
             }
@@ -273,10 +307,11 @@ class DynamicRAGPipeline:
         result = self.generator.ask(
             question=question,
             symbol=symbol,
-            top_k=top_k
+            top_k=top_k,
+            retrieved_chunks=final_chunks
         )
 
-        result["retrieval_mode"] = "cache_and_discovery"
+        result["retrieval_mode"] = retrieval_mode
         result["sources_processed"] = processed
         result["errors"] = errors
 

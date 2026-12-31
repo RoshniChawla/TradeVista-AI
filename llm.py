@@ -135,8 +135,10 @@ def _call_gemini(prompt):
         try:
             response = requests.post(
                 url,
-                params={"key": api_key},
-                headers={"Content-Type": "application/json"},
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
                 json={
                     "contents": [
                         {
@@ -205,35 +207,50 @@ def _call_gemini(prompt):
     return _extract_json(text)
 
 
+def _call_llm(provider, prompt):
+    """Dispatch a prompt to the configured LLM provider."""
+    provider = (provider or "").strip().lower()
+    if provider == "anthropic":
+        return _call_anthropic(prompt)
+    if provider == "openai":
+        return _call_openai(prompt)
+    if provider == "gemini":
+        return _call_gemini(prompt)
+    raise ValueError(f"Unsupported LLM provider: {provider}")
 
 
+def _json_safe(value):
+    """Recursively replace non-finite floats (NaN/Infinity) with None for strict JSON."""
+    if isinstance(value, float):
+        return value if value == value and value not in (float("inf"), float("-inf")) else None
+    if isinstance(value, dict):
+        return {key: _json_safe(val) for key, val in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(item) for item in value]
+    return value
 
-def _format_rag_evidence(rag_evidence, max_chunks=8):
-    """Format shared RAG evidence for the debate agents."""
 
+def extract_rag_sources(rag_evidence, max_chunks=8):
+    """Extract normalized RAG source objects with stable R1..Rn IDs."""
     if not isinstance(rag_evidence, dict):
-        return "No additional RAG evidence available."
+        return []
 
     chunks = rag_evidence.get("chunks", [])
-
     if not isinstance(chunks, list) or not chunks:
-        return "No relevant RAG evidence found."
+        return []
 
-    formatted = []
+    sources = []
 
     for chunk in chunks:
-
         if not isinstance(chunk, dict):
             continue
 
         metadata = chunk.get("metadata", {})
-
         if not isinstance(metadata, dict):
             metadata = {}
 
         # Exclude untrusted sources.
         tier = metadata.get("source_tier", 1)
-
         if tier == 0:
             continue
 
@@ -243,12 +260,11 @@ def _format_rag_evidence(rag_evidence, max_chunks=8):
         }.get(tier, "Unclassified source")
 
         text = chunk.get("text", "")
-
         if not isinstance(text, str) or not text.strip():
             continue
 
-        formatted.append({
-            "source_id": f"R{len(formatted) + 1}",
+        sources.append({
+            "source_id": f"R{len(sources) + 1}",
             "company": metadata.get("company"),
             "symbol": metadata.get("symbol"),
             "document": metadata.get("document_name"),
@@ -258,17 +274,31 @@ def _format_rag_evidence(rag_evidence, max_chunks=8):
             "source_tier": tier,
             "source_credibility": credibility,
             "page": metadata.get("page"),
+            "retrieval_score": metadata.get("retrieval_score") or chunk.get("retrieval_score"),
             "evidence": text[:2500]
         })
 
-        if len(formatted) >= max_chunks:
+        if len(sources) >= max_chunks:
             break
 
+    return sources
+
+
+def _format_rag_evidence(rag_evidence, max_chunks=8):
+    """Format shared RAG evidence for the debate agents."""
+    if not isinstance(rag_evidence, dict):
+        return "No additional RAG evidence available."
+
+    chunks = rag_evidence.get("chunks", [])
+    if not isinstance(chunks, list) or not chunks:
+        return "No relevant RAG evidence found."
+
+    formatted = extract_rag_sources(rag_evidence, max_chunks=max_chunks)
     if not formatted:
         return "No usable RAG evidence found."
 
     return json.dumps(
-        formatted,
+        _json_safe(formatted),
         ensure_ascii=False,
         allow_nan=False,
         indent=2
@@ -361,8 +391,67 @@ Rules:
 """
 
 
-def _build_bull_prompt(evidence, baseline, rag_context="No additional RAG evidence available."):
+def _sanitize_string_list(value, max_items=6, max_len=300):
+    if not isinstance(value, list):
+        return []
+    cleaned = []
+    for item in value:
+        if isinstance(item, str) and item.strip():
+            cleaned.append(item.strip()[:max_len])
+        if len(cleaned) >= max_items:
+            break
+    return cleaned
+
+
+def _validate_fundamentalist_response(result):
+    if not isinstance(result, dict):
+        raise ValueError("Invalid Fundamentalist response.")
+    summary = result.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        raise ValueError("Missing Fundamentalist summary.")
+    return {
+        "summary": summary.strip()[:800],
+        "strengths": _sanitize_string_list(result.get("strengths")),
+        "risks": _sanitize_string_list(result.get("risks")),
+        "growth_opportunities": _sanitize_string_list(result.get("growth_opportunities")),
+        "data_gaps": _sanitize_string_list(result.get("data_gaps")),
+    }
+
+
+def _validate_newsdesk_response(result):
+    if not isinstance(result, dict):
+        raise ValueError("Invalid Newsdesk response.")
+    summary = result.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        raise ValueError("Missing Newsdesk summary.")
+    potential_impact = result.get("potential_impact", "")
+    if not isinstance(potential_impact, str):
+        potential_impact = ""
+    return {
+        "summary": summary.strip()[:800],
+        "positive_developments": _sanitize_string_list(result.get("positive_developments")),
+        "negative_developments": _sanitize_string_list(result.get("negative_developments")),
+        "potential_impact": potential_impact.strip()[:500],
+        "data_gaps": _sanitize_string_list(result.get("data_gaps")),
+    }
+
+
+def _build_bull_prompt(
+    evidence,
+    baseline,
+    rag_context="No additional RAG evidence available.",
+    fundamentalist_analysis=None,
+    newsdesk_analysis=None,
+):
     """Create an independent prompt for the Bull agent."""
+    fund_section = (
+        json.dumps(_json_safe(fundamentalist_analysis), ensure_ascii=False, allow_nan=False)
+        if fundamentalist_analysis else "Not available."
+    )
+    news_section = (
+        json.dumps(_json_safe(newsdesk_analysis), ensure_ascii=False, allow_nan=False)
+        if newsdesk_analysis else "Not available."
+    )
 
     return f"""
 You are the BULL agent in a stock research debate.
@@ -380,10 +469,16 @@ Do not ignore risks, but focus on the positive case.
 Do not invent facts or assume missing data is positive.
 
 STOCK EVIDENCE:
-{json.dumps(evidence, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(evidence), ensure_ascii=False, allow_nan=False)}
 
 RULE-BASED BASELINE:
-{json.dumps(baseline, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(baseline), ensure_ascii=False, allow_nan=False)}
+
+FUNDAMENTALIST ANALYSIS:
+{fund_section}
+
+NEWSDESK ANALYSIS:
+{news_section}
 
 ADDITIONAL RAG RESEARCH EVIDENCE:
 {rag_context}
@@ -410,10 +505,22 @@ Rules:
 """
 
 
-
-
-def _build_bear_prompt(evidence, baseline, rag_context="No additional RAG evidence available."):
+def _build_bear_prompt(
+    evidence,
+    baseline,
+    rag_context="No additional RAG evidence available.",
+    fundamentalist_analysis=None,
+    newsdesk_analysis=None,
+):
     """Create an independent prompt for the Bear agent."""
+    fund_section = (
+        json.dumps(_json_safe(fundamentalist_analysis), ensure_ascii=False, allow_nan=False)
+        if fundamentalist_analysis else "Not available."
+    )
+    news_section = (
+        json.dumps(_json_safe(newsdesk_analysis), ensure_ascii=False, allow_nan=False)
+        if newsdesk_analysis else "Not available."
+    )
 
     return f"""
 You are the BEAR agent in a stock research debate.
@@ -431,10 +538,16 @@ Do not ignore positive evidence, but focus on the risk case.
 Do not invent facts or assume missing data is negative.
 
 STOCK EVIDENCE:
-{json.dumps(evidence, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(evidence), ensure_ascii=False, allow_nan=False)}
 
 RULE-BASED BASELINE:
-{json.dumps(baseline, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(baseline), ensure_ascii=False, allow_nan=False)}
+
+FUNDAMENTALIST ANALYSIS:
+{fund_section}
+
+NEWSDESK ANALYSIS:
+{news_section}
 
 ADDITIONAL RAG RESEARCH EVIDENCE:
 {rag_context}
@@ -461,15 +574,24 @@ Rules:
 """
 
 
-
 def _build_judge_prompt(
     evidence,
     bull_analysis,
     bear_analysis,
     baseline,
-    rag_context="No additional RAG evidence available."
+    rag_context="No additional RAG evidence available.",
+    fundamentalist_analysis=None,
+    newsdesk_analysis=None,
 ):
     """Create a prompt for the Judge to evaluate both arguments."""
+    fund_section = (
+        json.dumps(_json_safe(fundamentalist_analysis), ensure_ascii=False, allow_nan=False)
+        if fundamentalist_analysis else "Not available."
+    )
+    news_section = (
+        json.dumps(_json_safe(newsdesk_analysis), ensure_ascii=False, allow_nan=False)
+        if newsdesk_analysis else "Not available."
+    )
 
     return f"""
 You are the JUDGE agent in a stock research debate.
@@ -478,16 +600,22 @@ You must evaluate the Bull and Bear arguments independently.
 Do not automatically agree with either side.
 
 STOCK EVIDENCE:
-{json.dumps(evidence, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(evidence), ensure_ascii=False, allow_nan=False)}
+
+FUNDAMENTALIST ANALYSIS:
+{fund_section}
+
+NEWSDESK ANALYSIS:
+{news_section}
 
 BULL ARGUMENT:
-{json.dumps(bull_analysis, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(bull_analysis), ensure_ascii=False, allow_nan=False)}
 
 BEAR ARGUMENT:
-{json.dumps(bear_analysis, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(bear_analysis), ensure_ascii=False, allow_nan=False)}
 
 RULE-BASED BASELINE:
-{json.dumps(baseline, ensure_ascii=False, allow_nan=False)}
+{json.dumps(_json_safe(baseline), ensure_ascii=False, allow_nan=False)}
 
 ADDITIONAL RAG RESEARCH EVIDENCE:
 {rag_context}
@@ -520,11 +648,26 @@ Rules:
 """
 
 
+def _coerce_strict_int(value, minimum, maximum, field_name):
+    """Accept int or whole-number float (excluding bool) within [minimum, maximum]."""
+    if isinstance(value, bool):
+        raise ValueError(f"Invalid {field_name}: boolean not allowed.")
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, float) and value.is_integer():
+        number = int(value)
+    else:
+        raise ValueError(f"Invalid {field_name}: expected integer, got {value!r}.")
+    if not minimum <= number <= maximum:
+        raise ValueError(f"Invalid {field_name}: {number} outside [{minimum}, {maximum}].")
+    return number
+
 
 def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
     """
-    Run independent Bull and Bear agents, followed by the Judge.
+    Run Fundamentalist, Newsdesk, independent Bull and Bear agents, followed by the Judge.
 
+    Preserves rule-based scores alongside LLM insights.
     Returns the combined analysis or None if an LLM call fails.
     The caller then uses the rule-based fallback.
     """
@@ -534,7 +677,7 @@ def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
         return None
 
     try:
-        safe_evidence = {
+        safe_evidence = _json_safe({
             "symbol": evidence.get("symbol"),
             "name": evidence.get("name"),
             "cap_segment": evidence.get("cap_segment"),
@@ -545,75 +688,58 @@ def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
             "analyst": evidence.get("analyst", {}),
             "news": evidence.get("news", {}),
             "data_gaps": evidence.get("data_gaps", []),
-        }
-        
-                # Format shared RAG evidence for all debate agents.
+        })
+
+        # Format shared RAG evidence for all debate agents.
+        rag_sources = extract_rag_sources(rag_evidence)
         rag_context = _format_rag_evidence(rag_evidence)
-        
-        
+
+        def call_provider(prompt):
+            if provider == "anthropic":
+                return _call_anthropic(prompt)
+            if provider == "openai":
+                return _call_openai(prompt)
+            return _call_gemini(prompt)
+
         # 1. Fundamentalist analyzes company fundamentals.
         fundamentalist_prompt = _build_fundamentalist_prompt(
             safe_evidence,
             rag_context
         )
-
-        if provider == "anthropic":
-            fundamentalist_result = _call_anthropic(fundamentalist_prompt)
-        elif provider == "openai":
-            fundamentalist_result = _call_openai(fundamentalist_prompt)
-        else:
-            fundamentalist_result = _call_gemini(fundamentalist_prompt)
-
-        if not isinstance(fundamentalist_result, dict):
-            raise ValueError("Invalid Fundamentalist response.")
+        fundamentalist_result = _validate_fundamentalist_response(
+            call_provider(fundamentalist_prompt)
+        )
 
         # 2. Newsdesk analyzes company developments.
         newsdesk_prompt = _build_newsdesk_prompt(
             safe_evidence,
             rag_context
         )
+        newsdesk_result = _validate_newsdesk_response(
+            call_provider(newsdesk_prompt)
+        )
 
-        if provider == "anthropic":
-            newsdesk_result = _call_anthropic(newsdesk_prompt)
-        elif provider == "openai":
-            newsdesk_result = _call_openai(newsdesk_prompt)
-        else:
-            newsdesk_result = _call_gemini(newsdesk_prompt)
-
-        if not isinstance(newsdesk_result, dict):
-            raise ValueError("Invalid Newsdesk response.")
-
-
-        # 1. Bull agent independently builds the positive case.
+        # 3. Bull agent independently builds the positive case.
         bull_prompt = _build_bull_prompt(
-    safe_evidence,
-    rule_based_analysis,
-    rag_context
-)
+            safe_evidence,
+            rule_based_analysis,
+            rag_context,
+            fundamentalist_analysis=fundamentalist_result,
+            newsdesk_analysis=newsdesk_result,
+        )
+        bull_result = call_provider(bull_prompt)
 
-        if provider == "anthropic":
-            bull_result = _call_anthropic(bull_prompt)
-        elif provider == "openai":
-             bull_result = _call_openai(bull_prompt)
-        else:
-            bull_result = _call_gemini(bull_prompt)
-
-        # 2. Bear agent independently builds the risk case.
-        
+        # 4. Bear agent independently builds the risk case.
         bear_prompt = _build_bear_prompt(
-    safe_evidence,
-    rule_based_analysis,
-    rag_context
-)
+            safe_evidence,
+            rule_based_analysis,
+            rag_context,
+            fundamentalist_analysis=fundamentalist_result,
+            newsdesk_analysis=newsdesk_result,
+        )
+        bear_result = call_provider(bear_prompt)
 
-        if provider == "anthropic":
-            bear_result = _call_anthropic(bear_prompt)
-        elif provider == "openai":
-            bear_result = _call_openai(bear_prompt)
-        else:
-            bear_result = _call_gemini(bear_prompt)
-
-        # Validate both agent responses.
+        # Validate Bull and Bear responses.
         for role, agent in (
             ("Bull", bull_result),
             ("Bear", bear_result),
@@ -621,18 +747,14 @@ def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
             if not isinstance(agent, dict):
                 raise ValueError(f"Invalid {role} response.")
 
-            score = agent.get("score")
+            agent["score"] = _coerce_strict_int(
+                agent.get("score"), 0, 100, f"{role} score"
+            )
+
             reasons = agent.get("reasons")
-
-            if (
-                not isinstance(score, int)
-                or isinstance(score, bool)
-                or not 0 <= score <= 100
-            ):
-                raise ValueError(f"Invalid {role} score.")
-
             if (
                 not isinstance(reasons, list)
+                or not reasons
                 or not all(
                     isinstance(reason, str) and reason.strip()
                     for reason in reasons
@@ -645,40 +767,30 @@ def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
                 for reason in reasons[:4]
             ]
 
-        # 3. Judge evaluates both independent arguments.
-        
-        
+        # 5. Judge evaluates all agent analyses and debate arguments.
         judge_prompt = _build_judge_prompt(
-    safe_evidence,
-    bull_result,
-    bear_result,
-    rule_based_analysis,
-    rag_context
-)
-
-        if provider == "anthropic":
-            judge_result = _call_anthropic(judge_prompt)
-        elif provider == "openai":
-            judge_result = _call_openai(judge_prompt)
-        else:
-            judge_result = _call_gemini(judge_prompt)
+            safe_evidence,
+            bull_result,
+            bear_result,
+            rule_based_analysis,
+            rag_context,
+            fundamentalist_analysis=fundamentalist_result,
+            newsdesk_analysis=newsdesk_result,
+        )
+        judge_result = call_provider(judge_prompt)
 
         if not isinstance(judge_result, dict):
             raise ValueError("Invalid Judge response.")
 
-        verdict = judge_result
+        verdict = dict(judge_result)
+        verdict_label = str(verdict.get("verdict", "")).strip().upper()
+        if verdict_label not in {"BUY", "WATCH", "AVOID"}:
+            raise ValueError(f"Invalid Judge verdict: {verdict.get('verdict')!r}")
+        verdict["verdict"] = verdict_label
 
-        if verdict.get("verdict") not in {"BUY", "WATCH", "AVOID"}:
-            raise ValueError("Invalid Judge verdict.")
-
-        confidence = verdict.get("confidence")
-
-        if (
-            not isinstance(confidence, int)
-            or isinstance(confidence, bool)
-            or not 1 <= confidence <= 10
-        ):
-            raise ValueError("Invalid Judge confidence.")
+        verdict["confidence"] = _coerce_strict_int(
+            verdict.get("confidence"), 1, 10, "Judge confidence"
+        )
 
         rationale = verdict.get("rationale")
         key_catalyst = verdict.get("key_catalyst")
@@ -697,22 +809,52 @@ def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
 
         # Check that the verdict agrees with the debate scores.
         if verdict["verdict"] == "BUY" and bull_score <= bear_score:
-            raise ValueError("BUY verdict conflicts with debate scores.")
+            raise ValueError(
+                f"BUY verdict conflicts with debate scores ({bull_score} vs {bear_score})."
+            )
 
         if verdict["verdict"] == "AVOID" and bear_score <= bull_score:
-            raise ValueError("AVOID verdict conflicts with debate scores.")
+            raise ValueError(
+                f"AVOID verdict conflicts with debate scores ({bull_score} vs {bear_score})."
+            )
 
-        # Merge the new agents with existing rule-based agents.
-        merged_scores = dict(rule_based_analysis.get("scores", {}))
+        # Preserve rule-based scores alongside LLM insights for Fundamentalist & Newsdesk.
+        baseline_scores = rule_based_analysis.get("scores", {})
+        merged_scores = dict(baseline_scores)
 
-        merged_scores["Fundamentalist"] = fundamentalist_result
-        merged_scores["Newsdesk"] = newsdesk_result
+        baseline_fund = baseline_scores.get("Fundamentalist") or {}
+        merged_scores["Fundamentalist"] = {
+            "score": baseline_fund.get("score"),
+            "reasons": list(baseline_fund.get("reasons", [])),
+            "llm_used": True,
+            **fundamentalist_result,
+        }
+
+        baseline_news = baseline_scores.get("Newsdesk") or {}
+        merged_scores["Newsdesk"] = {
+            "score": baseline_news.get("score"),
+            "reasons": list(baseline_news.get("reasons", [])),
+            "llm_used": True,
+            **newsdesk_result,
+        }
+
         merged_scores["Bull"] = bull_result
         merged_scores["Bear"] = bear_result
 
         # Preserve all other rule-based analysis information.
         final_analysis = dict(rule_based_analysis)
         final_analysis["scores"] = merged_scores
+        final_analysis["rag_sources"] = [
+            {
+                key: src.get(key)
+                for key in (
+                    "source_id", "company", "symbol", "document",
+                    "section", "publication_date", "source_url",
+                    "source_tier", "source_credibility", "page",
+                )
+            }
+            for src in rag_sources
+        ]
 
         verdict["bull_score"] = bull_score
         verdict["bear_score"] = bear_score
@@ -730,7 +872,8 @@ def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
 
     except Exception as exc:
         logging.warning(
-            "LLM debate failed (%s). Using rule-based fallback.",
-            type(exc).__name__
+            "LLM debate failed (%s: %s). Using rule-based fallback.",
+            type(exc).__name__,
+            str(exc)[:300],
         )
         return None

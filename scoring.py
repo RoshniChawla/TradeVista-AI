@@ -1,14 +1,14 @@
-
-from numpy import negative
+import math
 
 
 def _number(value):
-    """Return a number, or None when the value is unavailable."""
+    """Return a finite number, or None when the value is unavailable."""
     if value is None or isinstance(value, bool):
         return None
 
     try:
-        return float(value)
+        parsed = float(value)
+        return parsed if math.isfinite(parsed) else None
     except (TypeError, ValueError):
         return None
 
@@ -371,19 +371,19 @@ def evaluate(evidence):
             fund_score -= 8
             _add_reason(fund_reasons, f"Negative profit margin ({profit_margin:.1%}).")
 
-    # 5. Debt-to-equity.
+    # 5. Debt-to-equity (Yahoo Finance reports this as a percentage, e.g., 50 = 0.5x).
     if debt_to_equity is not None:
         if debt_to_equity <= 50:
             fund_score += 5
             _add_reason(
                 fund_reasons,
-                f"Relatively low debt-to-equity ({debt_to_equity:.1f})."
+                f"Relatively low debt-to-equity ({debt_to_equity:.1f}%)."
             )
         elif debt_to_equity >= 150:
             fund_score -= 7
             _add_reason(
                 fund_reasons,
-                f"High debt-to-equity ({debt_to_equity:.1f})."
+                f"High debt-to-equity ({debt_to_equity:.1f}%)."
             )
 
     # 6. P/E valuation.
@@ -690,12 +690,6 @@ def evaluate(evidence):
         and negative is not None
         and news_total > 0
     )
-
-    evidence_count = sum((
-        has_technical_evidence,
-        has_analyst_evidence,
-        has_news_evidence,
-    ))
 
     evidence_count = sum((
         has_technical_evidence,

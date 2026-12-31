@@ -19,7 +19,10 @@ class DocumentCache:
         self._initialize_database()
 
     def _connect(self):
-        return sqlite3.connect(DATABASE_PATH)
+        conn = sqlite3.connect(DATABASE_PATH, timeout=30)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+        return conn
 
     def _initialize_database(self):
         with self._connect() as connection:
@@ -30,9 +33,19 @@ class DocumentCache:
                     content_type TEXT,
                     cache_path TEXT NOT NULL,
                     fetched_at TEXT NOT NULL,
-                    content_hash TEXT NOT NULL
+                    content_hash TEXT NOT NULL,
+                    publication_date TEXT
                 )
             """)
+            # Migrate existing DBs safely if publication_date column is missing.
+            columns = {
+                row[1]
+                for row in connection.execute("PRAGMA table_info(cached_documents)").fetchall()
+            }
+            if "publication_date" not in columns:
+                connection.execute(
+                    "ALTER TABLE cached_documents ADD COLUMN publication_date TEXT"
+                )
             connection.commit()
 
     def _get_cache_path(self, url):
@@ -51,8 +64,10 @@ class DocumentCache:
             indent=2
         )
 
+        # Hash document text so identical content yields identical hashes across fetches.
+        text_payload = document.get("text", "")
         content_hash = hashlib.sha256(
-            content.encode("utf-8")
+            (text_payload if isinstance(text_payload, str) else content).encode("utf-8")
         ).hexdigest()
 
         cache_path.write_text(content, encoding="utf-8")
@@ -61,15 +76,16 @@ class DocumentCache:
             connection.execute("""
                 INSERT OR REPLACE INTO cached_documents
                 (source_url, title, content_type, cache_path,
-                 fetched_at, content_hash)
-                VALUES (?, ?, ?, ?, ?, ?)
+                 fetched_at, content_hash, publication_date)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
             """, (
                 url,
                 document.get("title", ""),
                 document.get("content_type", ""),
                 str(cache_path),
                 document["fetched_at"],
-                content_hash
+                content_hash,
+                document.get("publication_date"),
             ))
             connection.commit()
 
@@ -124,7 +140,7 @@ class DocumentCache:
             return None
 
     def delete(self, url):
-        """Delete a cached document and its metadata."""
+        """Delete a cached document, any saved local PDF inside CACHE_DIR, and its metadata."""
 
         with self._connect() as connection:
             row = connection.execute("""
@@ -142,7 +158,17 @@ class DocumentCache:
 
         if row:
             path = Path(row[0])
+            cache_root = CACHE_DIR.resolve()
             if path.exists():
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    local_pdf = data.get("local_path")
+                    if local_pdf:
+                        pdf_path = Path(local_pdf).resolve()
+                        if pdf_path.is_file() and cache_root in pdf_path.parents:
+                            pdf_path.unlink()
+                except (OSError, json.JSONDecodeError, ValueError):
+                    pass
                 path.unlink()
 
     def list_cached_documents(self):
@@ -150,7 +176,7 @@ class DocumentCache:
 
         with self._connect() as connection:
             rows = connection.execute("""
-                SELECT source_url, title, content_type, fetched_at
+                SELECT source_url, title, content_type, fetched_at, publication_date
                 FROM cached_documents
                 ORDER BY fetched_at DESC
             """).fetchall()
@@ -160,7 +186,8 @@ class DocumentCache:
                 "source_url": row[0],
                 "title": row[1],
                 "content_type": row[2],
-                "fetched_at": row[3]
+                "fetched_at": row[3],
+                "publication_date": row[4],
             }
             for row in rows
         ]

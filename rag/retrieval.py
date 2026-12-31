@@ -5,7 +5,6 @@ import pickle
 from pathlib import Path
 
 import faiss
-from httpx2 import query
 import numpy as np
 from rank_bm25 import BM25Okapi
 
@@ -306,8 +305,18 @@ class HybridRetriever:
 
 
 
+    @staticmethod
+    def _normalize_symbol(symbol):
+        if not isinstance(symbol, str):
+            return ""
+        cleaned = symbol.strip().upper()
+        for suffix in (".NS", ".BO"):
+            if cleaned.endswith(suffix):
+                cleaned = cleaned[:-len(suffix)]
+        return cleaned.strip()
+
     def save_index(self, name="tradevista"):
-        """Save FAISS index, documents and BM25 tokens."""
+        """Save FAISS index, documents and BM25 tokens (JSON)."""
 
         if self.index is None:
             raise ValueError("Build an index before saving.")
@@ -332,10 +341,11 @@ class HybridRetriever:
             )
 
         with open(
-            INDEX_DIR / f"{name}_bm25.pkl",
-            "wb"
+            INDEX_DIR / f"{name}_bm25.json",
+            "w",
+            encoding="utf-8"
         ) as file:
-            pickle.dump(self.tokenized_corpus, file)
+            json.dump(self.tokenized_corpus, file)
 
         print(f"Index saved: {name}")
 
@@ -344,11 +354,13 @@ class HybridRetriever:
 
         faiss_path = INDEX_DIR / f"{name}.faiss"
         docs_path = INDEX_DIR / f"{name}_documents.json"
-        bm25_path = INDEX_DIR / f"{name}_bm25.pkl"
+        bm25_json_path = INDEX_DIR / f"{name}_bm25.json"
+        bm25_pkl_path = INDEX_DIR / f"{name}_bm25.pkl"
 
-        if not all(
-            path.exists()
-            for path in (faiss_path, docs_path, bm25_path)
+        if not (
+            faiss_path.exists()
+            and docs_path.exists()
+            and (bm25_json_path.exists() or bm25_pkl_path.exists())
         ):
             raise FileNotFoundError(
                 f"Index files not found for: {name}"
@@ -359,9 +371,13 @@ class HybridRetriever:
         with open(docs_path, "r", encoding="utf-8") as file:
             self.documents = json.load(file)
 
-        # Only load locally generated, trusted pickle files.
-        with open(bm25_path, "rb") as file:
-            self.tokenized_corpus = pickle.load(file)
+        if bm25_json_path.exists():
+            with open(bm25_json_path, "r", encoding="utf-8") as file:
+                self.tokenized_corpus = json.load(file)
+        else:
+            # Backward compatibility for legacy locally generated pickle files.
+            with open(bm25_pkl_path, "rb") as file:
+                self.tokenized_corpus = pickle.load(file)
 
         if self.index.ntotal != len(self.documents):
             raise ValueError("FAISS and document counts do not match.")
@@ -390,160 +406,134 @@ class HybridRetriever:
             raise ValueError("top_k and candidate_k must be positive.")
 
         query = query.strip()
+        target_symbol = self._normalize_symbol(symbol) if symbol else None
 
         total = len(self.documents)
-        candidate_k = min(candidate_k, total)
+        if total == 0:
+            return []
+
+        def is_eligible(idx):
+            metadata = self.documents[idx].get("metadata", {})
+            if metadata.get("source_tier", 1) == 0:
+                return False
+            if target_symbol:
+                doc_symbol = self._normalize_symbol(metadata.get("symbol", ""))
+                if doc_symbol != target_symbol:
+                    return False
+            if document_type:
+                if metadata.get("document_type") != document_type:
+                    return False
+            return True
+
+        eligible_indices = [idx for idx in range(total) if is_eligible(idx)]
+        if not eligible_indices:
+            return []
+
+        eligible_set = set(eligible_indices)
+        effective_candidate_k = min(candidate_k, len(eligible_indices))
+
+        # Search full index when filters are active so smaller companies aren't starved out.
+        faiss_k = total if (target_symbol or document_type) else min(candidate_k, total)
 
         # FAISS semantic retrieval.
         query_vector = self.embedding_model.encode_query(query)
+        distances, indices = self.index.search(query_vector, faiss_k)
 
-        distances, indices = self.index.search(
-            query_vector,
-            candidate_k
-        )
-
-        semantic_ranks = {
-            int(idx): rank + 1
-            for rank, idx in enumerate(indices[0])
-            if idx >= 0
-        }
+        semantic_ranks = {}
+        rank = 1
+        for idx in indices[0]:
+            idx = int(idx)
+            if idx < 0 or idx not in eligible_set:
+                continue
+            semantic_ranks[idx] = rank
+            rank += 1
+            if rank > effective_candidate_k:
+                break
 
         # BM25 keyword retrieval.
         query_tokens = tokenize(query)
         bm25_scores = self.bm25.get_scores(query_tokens)
 
-        keyword_order = np.argsort(bm25_scores)[::-1][:candidate_k]
+        eligible_scored = [
+            (idx, float(bm25_scores[idx]))
+            for idx in eligible_indices
+            if bm25_scores[idx] > 0
+        ]
+        eligible_scored.sort(key=lambda pair: pair[1], reverse=True)
 
         keyword_ranks = {
-            int(idx): rank + 1
-            for rank, idx in enumerate(keyword_order)
-            if bm25_scores[idx] > 0
+            idx: rank + 1
+            for rank, (idx, _) in enumerate(eligible_scored[:effective_candidate_k])
         }
 
         # Reciprocal Rank Fusion.
-        all_candidates = (
-            set(semantic_ranks) | set(keyword_ranks)
-        )
+        all_candidates = set(semantic_ranks) | set(keyword_ranks)
 
         combined_scores = {}
-
         for idx in all_candidates:
-
-            score = 0
-
+            score = 0.0
             semantic_rank = semantic_ranks.get(idx)
             keyword_rank = keyword_ranks.get(idx)
-
             if semantic_rank is not None:
-                score += 1 / (RRF_K + semantic_rank)
-
+                score += 1.0 / (RRF_K + semantic_rank)
             if keyword_rank is not None:
-                score += 1 / (RRF_K + keyword_rank)
-
+                score += 1.0 / (RRF_K + keyword_rank)
             combined_scores[idx] = score
 
-        # Rank section-matching chunks first, then use RRF scores.
         desired_section = detect_query_section(query)
+        time_sensitive = is_time_sensitive_query(query)
 
-        # Separate section-matching and other candidates.
+        source_bonus = {
+            3: 0.006,
+            1: 0.0,
+            0: -0.01,
+        }
+
+        computed_scores = {}
+        for idx in all_candidates:
+            document = self.documents[idx]
+            metadata = document.get("metadata", {})
+
+            score = combined_scores[idx] + calculate_relevance_bonus(
+                query, document["text"]
+            )
+
+            freshness = calculate_freshness_bonus(
+                metadata.get("publication_date")
+            )
+            score += freshness * (1.5 if time_sensitive else 0.5)
+
+            source_tier = metadata.get("source_tier", 1)
+            score += source_bonus.get(source_tier, -0.01)
+
+            computed_scores[idx] = score
+
         section_matches = []
         other_matches = []
-
-        for idx in combined_scores:
+        for idx in all_candidates:
             metadata = self.documents[idx].get("metadata", {})
-
-            if (
-                desired_section
-                and metadata.get("section") == desired_section
-            ):
+            if desired_section and metadata.get("section") == desired_section:
                 section_matches.append(idx)
             else:
                 other_matches.append(idx)
 
-        # Sort both groups using their original RRF scores.
+        section_matches.sort(key=lambda idx: computed_scores[idx], reverse=True)
+        other_matches.sort(key=lambda idx: computed_scores[idx], reverse=True)
 
-
-        
-        
-        def final_score(idx):
-            document = self.documents[idx]
-            metadata = document.get("metadata", {})
-
-            score = (
-                combined_scores[idx]
-                + calculate_relevance_bonus(
-                    query,
-                    document["text"]
-                )
-            )
-
-            if is_time_sensitive_query(query):
-                score += calculate_freshness_bonus(
-                    metadata.get("publication_date")
-                )
-
-            # Source credibility adjustment.
-            source_tier = metadata.get("source_tier", 1)
-
-            source_bonus = {
-                3: 0.004,
-                1: 0.0,
-                0: -0.01
-            }
-
-            score += source_bonus.get(source_tier, -0.01)
-
-            return score
-
-
-
-        section_matches.sort(
-            key=final_score,
-            reverse=True
-        )
-
-        other_matches.sort(
-            key=final_score,
-            reverse=True
-        )
-
-        # Prioritize matching sections without discarding other evidence.
         ranked = section_matches + other_matches
 
-
-        
-
-
         results = []
-
-        for idx in ranked:
-
+        for idx in ranked[:top_k]:
             document = self.documents[idx]
             metadata = document.get("metadata", {})
-            
-            source_tier = metadata.get("source_tier", 1)
-
-            if source_tier == 0:
-                continue
-
-            if symbol:
-                if metadata.get("symbol", "").upper() != symbol.upper():
-                    continue
-
-            if document_type:
-                if metadata.get("document_type") != document_type:
-                    continue
 
             results.append({
                 "chunk_id": document.get("chunk_id"),
                 "text": document["text"],
                 "metadata": metadata,
-                "retrieval_score": final_score(idx),
+                "retrieval_score": computed_scores[idx],
                 "semantic_rank": semantic_ranks.get(idx),
-                "keyword_rank": keyword_ranks.get(idx)
+                "keyword_rank": keyword_ranks.get(idx),
             })
-
-            if len(results) >= top_k:
-                break
 
         return results

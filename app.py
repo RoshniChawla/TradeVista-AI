@@ -5,8 +5,9 @@ import sqlite3
 import threading
 import time
 import hashlib
+import html
 import requests
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from scoring import evaluate
@@ -32,6 +33,7 @@ IST = ZoneInfo("Asia/Kolkata")
 DAILY_SUMMARY_HOUR = 18
 DAILY_SUMMARY_MINUTE = 0
 DASHBOARD_PATH = BASE_DIR / "dashboard.html"
+UNIVERSE_PATH = BASE_DIR / "universe.json"
 
 app = Flask(__name__, template_folder=str(BASE_DIR))
 CORS(app, resources={
@@ -61,9 +63,6 @@ AGENTS = [
      "stats": ["Sent", "Engine"]},
 ]
 
-state_lock = threading.Lock()
-run_lock = threading.Lock()
-
 state = {
     "running": False,
     "mode": "demo",
@@ -89,13 +88,128 @@ state = {
 }
 
 
+def normalize_symbol(symbol):
+    """Strip exchange suffixes (e.g. .NS, .BO) and uppercase the symbol."""
+    if not isinstance(symbol, str):
+        return ""
+    cleaned = symbol.strip().upper()
+    for suffix in (".NS", ".BO"):
+        if cleaned.endswith(suffix):
+            cleaned = cleaned[:-len(suffix)]
+    return cleaned.strip()
+
+
 def now_ist():
-    # Uses the machine's local timezone. Set Windows timezone to IST for IST display.
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    """Return the current timestamp explicitly in Asia/Kolkata (IST)."""
+    return datetime.now(IST).isoformat(timespec="seconds")
+
+
+def get_db_connection():
+    """Create a SQLite connection configured for WAL mode and concurrent access."""
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def load_universe():
+    """Load configured stock universe from universe.json."""
+    if not UNIVERSE_PATH.exists():
+        return []
+    try:
+        raw = json.loads(UNIVERSE_PATH.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            items = raw.get("symbols", [])
+        elif isinstance(raw, list):
+            items = raw
+        else:
+            items = []
+        result = []
+        for item in items:
+            if isinstance(item, dict) and item.get("symbol"):
+                entry = dict(item)
+                entry["symbol"] = normalize_symbol(entry["symbol"])
+                result.append(entry)
+            elif isinstance(item, str) and item.strip():
+                result.append({"symbol": normalize_symbol(item), "name": normalize_symbol(item)})
+        return result
+    except (OSError, json.JSONDecodeError) as exc:
+        app.logger.warning("Could not read universe.json: %s", exc)
+        return []
+
+
+def _normalize_cap_segment(value):
+    if not value:
+        return "unknown"
+    text = str(value).strip().lower()
+    if text in ("large", "large-cap", "largecap"):
+        return "large-cap"
+    if text in ("mid", "mid-cap", "midcap"):
+        return "mid-cap"
+    if text in ("small", "small-cap", "smallcap"):
+        return "small-cap"
+    return text
+
+
+def _normalize_evidence_schema(bundle):
+    """Ensure demo and live evidence bundles share consistent keys while preserving existing fields."""
+    data = dict(bundle)
+    raw_symbol = data.get("symbol", "")
+    normalized = normalize_symbol(raw_symbol)
+    if normalized:
+        if raw_symbol and raw_symbol.upper() != normalized and not data.get("ticker"):
+            data["ticker"] = raw_symbol.upper()
+        data["symbol"] = normalized
+
+    data["cap_segment"] = _normalize_cap_segment(data.get("cap_segment"))
+
+    news = dict(data.get("news") or {})
+    recent = news.get("recent") or []
+    articles = news.get("articles") or []
+
+    if not articles and isinstance(recent, list) and recent:
+        articles = [
+            {
+                "title": item.get("title") or item.get("headline", ""),
+                "publisher": item.get("publisher") or item.get("source"),
+                "published_at": item.get("published_at"),
+                "link": item.get("link") or item.get("url"),
+                "sentiment": item.get("sentiment", "neutral"),
+            }
+            for item in recent
+            if isinstance(item, dict)
+        ]
+        news["articles"] = articles
+
+    headline_count = news.get("headline_count")
+    if headline_count is None:
+        headline_count = news.get("total")
+    if headline_count is None:
+        headline_count = len(articles)
+    news["headline_count"] = int(headline_count or 0)
+    if "total" not in news:
+        news["total"] = news["headline_count"]
+
+    pos = int(news.get("positive") or 0)
+    neg = int(news.get("negative") or 0)
+    neu = int(news.get("neutral") or 0)
+    if "overall_sentiment" not in news or news["overall_sentiment"] is None:
+        if news["headline_count"] > 0:
+            if pos > neg:
+                news["overall_sentiment"] = "positive"
+            elif neg > pos:
+                news["overall_sentiment"] = "negative"
+            else:
+                news["overall_sentiment"] = "neutral"
+
+    data["news"] = news
+    data.setdefault("data_gaps", [])
+    return data
 
 
 def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,6 +253,8 @@ def init_db():
                 error TEXT
             )
         """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_verdicts_run_id ON verdicts(run_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_runs_status_started ON runs(status, started_at)")
 
         # Recover unfinished runs from previous application sessions.
         conn.execute("""
@@ -159,43 +275,32 @@ def load_demo_evidence():
         try:
             data = json.loads(file_path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
-                bundles.append(data)
+                bundles.append(_normalize_evidence_schema(data))
             elif isinstance(data, list):
-                bundles.extend(item for item in data if isinstance(item, dict))
+                bundles.extend(
+                    _normalize_evidence_schema(item)
+                    for item in data if isinstance(item, dict)
+                )
         except (OSError, json.JSONDecodeError):
             app.logger.warning("Could not read demo bundle: %s", file_path.name)
 
     if not bundles:
         raise RuntimeError(
-            "No demo evidence found. Add JSON evidence bundles inside ai-service/demo_data/."
+            "No demo evidence found. Add JSON evidence bundles inside demo_data/."
         )
 
     return bundles
 
 
-
 def load_live_evidence():
     """Fetch real historical market data for configured NSE symbols."""
-    universe_path = BASE_DIR / "universe.json"
-
-    if not universe_path.exists():
+    if not UNIVERSE_PATH.exists():
         raise RuntimeError("universe.json was not found.")
 
-    try:
-        universe = json.loads(universe_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"Could not read universe.json: {exc}") from exc
-
-    # Support either a list of symbols or a dictionary containing symbols.
-    if isinstance(universe, dict):
-        symbols = universe.get("symbols", [])
-    elif isinstance(universe, list):
-        symbols = universe
-    else:
-        symbols = []
+    symbols = load_universe()
 
     if not symbols:
-     raise RuntimeError(
+        raise RuntimeError(
             "universe.json must contain a non-empty list of stock symbols."
         )
 
@@ -210,9 +315,9 @@ def load_live_evidence():
     errors = []
 
     for item in symbols:
-        symbol = item.get("symbol") if isinstance(item, dict) else item
+        symbol = normalize_symbol(item.get("symbol") if isinstance(item, dict) else item)
 
-        if not isinstance(symbol, str) or not symbol.strip():
+        if not symbol:
             continue
 
         market_data = fetch_stock_data(symbol)
@@ -245,12 +350,13 @@ def load_live_evidence():
         technicals = market_data.get("technicals") or {}
         range_52w = market_data.get("range_52w") or {}
 
-        bundles.append({
-            "symbol": market_data["symbol"],
+        bundle = _normalize_evidence_schema({
+            "symbol": symbol,
+            "ticker": market_data.get("symbol"),
             "name": (
-                item.get("name", market_data["symbol"])
+                item.get("name", symbol)
                 if isinstance(item, dict)
-                else market_data["symbol"]
+                else symbol
             ),
             "cap_segment": (
                 item.get("cap_segment", "unknown")
@@ -270,6 +376,7 @@ def load_live_evidence():
             "data_gaps": market_data.get("data_gaps", []),
             "data_source": "Yahoo Finance historical data",
         })
+        bundles.append(bundle)
 
     if not bundles:
         details = "; ".join(errors[:3]) or "No valid stock symbols were found."
@@ -422,7 +529,7 @@ def telegram_is_configured():
 
 
 def send_telegram_alert(result, mode, run_id):
-    """Send one qualifying BUY alert; persist successful sends to prevent repeats."""
+    """Send one qualifying BUY alert per symbol/confidence/day; persist sends to prevent repeats."""
     threshold = max(1, min(10, int(os.getenv("CONFIDENCE_THRESHOLD", "7"))))
     if result.get("verdict") != "BUY" or int(result.get("confidence", 0)) < threshold:
         return {"status": "not_eligible", "sent": False}
@@ -432,13 +539,14 @@ def send_telegram_alert(result, mode, run_id):
     if not token or not chat_id:
         return {"status": "not_configured", "sent": False}
 
-    symbol = str(result.get("symbol", "UNKNOWN")).upper()
+    symbol = normalize_symbol(result.get("symbol", "UNKNOWN")) or "UNKNOWN"
     confidence = int(result.get("confidence", 0))
-    # A repeat of the same symbol/verdict/confidence is sent only once.
-    fingerprint = f"{symbol}|BUY|{confidence}"
+    today_ist = datetime.now(IST).date().isoformat()
+    # A repeat of the same symbol/verdict/confidence on the same day is sent only once.
+    fingerprint = f"{symbol}|BUY|{confidence}|{today_ist}"
     alert_key = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         existing = conn.execute(
             "SELECT status FROM telegram_alerts WHERE alert_key = ?",
             (alert_key,)
@@ -448,24 +556,29 @@ def send_telegram_alert(result, mode, run_id):
 
     price = (result.get("price") or {}).get("live")
     price_text = f"₹{float(price):,.2f}" if price is not None else "Unavailable"
-    mode_label = "DEMO / synthetic data" if mode == "demo" else "LIVE / latest available market data"
+    mode_label = (
+        "DEMO / synthetic data"
+        if mode == "demo"
+        else "LIVE / latest available market data"
+    )
+    esc = html.escape
     message = (
-        "📊 *TradeVista BUY research alert*\n\n"
-        f"*Stock:* {symbol} — {result.get('name', symbol)}\n"
-        f"*Verdict:* BUY\n"
-        f"*Confidence:* {confidence}/10\n"
-        f"*Price:* {price_text}\n"
-        f"*Reasoning:* {result.get('rationale', 'Not available')}\n"
-        f"*Key catalyst:* {result.get('key_catalyst', 'Not available')}\n\n"
-        f"*Data mode:* {mode_label}\n"
-        "_Research classification only — not financial advice. No orders placed._"
+        "📊 <b>TradeVista BUY research alert</b>\n\n"
+        f"<b>Stock:</b> {esc(symbol)} — {esc(str(result.get('name', symbol)))}\n"
+        "<b>Verdict:</b> BUY\n"
+        f"<b>Confidence:</b> {confidence}/10\n"
+        f"<b>Price:</b> {esc(price_text)}\n"
+        f"<b>Reasoning:</b> {esc(str(result.get('rationale', 'Not available')))}\n"
+        f"<b>Key catalyst:</b> {esc(str(result.get('key_catalyst', 'Not available')))}\n\n"
+        f"<b>Data mode:</b> {esc(mode_label)}\n"
+        "<i>Research classification only — not financial advice. No orders placed.</i>"
     )
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     try:
         response = requests.post(
             url,
-            json={"chat_id": chat_id, "text": message, "parse_mode": "Markdown"},
+            json={"chat_id": chat_id, "text": message, "parse_mode": "HTML"},
             timeout=15,
         )
         response.raise_for_status()
@@ -473,7 +586,7 @@ def send_telegram_alert(result, mode, run_id):
         if not payload.get("ok"):
             raise RuntimeError(payload.get("description", "Telegram API rejected the message"))
 
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db_connection() as conn:
             conn.execute(
                 """INSERT INTO telegram_alerts
                    (alert_key, symbol, verdict, confidence, status, message, sent_at)
@@ -487,7 +600,7 @@ def send_telegram_alert(result, mode, run_id):
         return {"status": "sent", "sent": True}
     except (requests.RequestException, ValueError, RuntimeError) as exc:
         app.logger.warning("Telegram alert failed for %s: %s", symbol, exc)
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db_connection() as conn:
             conn.execute(
                 """INSERT INTO telegram_alerts
                    (alert_key, symbol, verdict, confidence, status, error)
@@ -517,7 +630,6 @@ def set_phase(phase):
 
 def run_agents(mode, run_id):
     global rag_pipeline
-    print(">>> RUN_AGENTS FUNCTION STARTED <<<", flush=True)
     if not run_lock.acquire(blocking=False):
         return
 
@@ -540,7 +652,7 @@ def run_agents(mode, run_id):
 
         started_at = now_ist()
 
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db_connection() as conn:
             conn.execute(
                 "UPDATE runs SET started_at = ?, status = ? WHERE id = ?",
                 (started_at, "running", run_id)
@@ -643,10 +755,9 @@ def run_agents(mode, run_id):
             rule_based_analysis = evaluate(evidence)
 
             # Retrieve shared RAG evidence for this stock.
-            global rag_pipeline
             rag_evidence = None
 
-            symbol = evidence.get("symbol", "").strip().upper()
+            symbol = normalize_symbol(evidence.get("symbol", ""))
 
             try:
                 if rag_pipeline is None:
@@ -670,15 +781,15 @@ def run_agents(mode, run_id):
                     len(rag_evidence.get("chunks", [])),
                     rag_evidence.get("retrieval_mode")
                 )
-                
+
                 app.logger.info(
-    "RAG sources for %s: %s",
-    symbol,
-    [
-        chunk.get("metadata", {}).get("source_url")
-        for chunk in rag_evidence.get("chunks", [])
-    ]
-)
+                    "RAG sources for %s: %s",
+                    symbol,
+                    [
+                        chunk.get("metadata", {}).get("source_url")
+                        for chunk in rag_evidence.get("chunks", [])
+                    ]
+                )
 
             except Exception:
                 app.logger.exception(
@@ -686,10 +797,7 @@ def run_agents(mode, run_id):
                     symbol
                 )
 
-            # Run the three independent LLM agents.
-
-
-            # Run the three independent LLM agents.
+            # Run the five LLM agents (Fundamentalist, Newsdesk, Bull, Bear, Judge).
             for agent_id, message in [
                 ("fundamentalist", "Running Fundamentalist analysis"),
                 ("newsdesk", "Running Newsdesk analysis"),
@@ -699,29 +807,26 @@ def run_agents(mode, run_id):
             ]:
                 update_agent(agent_id, "working", message=message)
 
-            
-            
             llm_analysis = analyze_debate(
-    evidence,
-    rule_based_analysis,
-    rag_evidence=rag_evidence
-)
+                evidence,
+                rule_based_analysis,
+                rag_evidence=rag_evidence
+            )
 
             if llm_analysis is not None:
                 analysis = llm_analysis
                 llm_success_count += 1
-                
-                update_agent(
-                            "fundamentalist",
-                            "done",
-                            message="LLM Fundamentalist analysis completed"
-                        )
-                update_agent(
-        "newsdesk",
-        "done",
-        message="LLM Newsdesk analysis completed"
-    )
 
+                update_agent(
+                    "fundamentalist",
+                    "done",
+                    message="LLM Fundamentalist analysis completed"
+                )
+                update_agent(
+                    "newsdesk",
+                    "done",
+                    message="LLM Newsdesk analysis completed"
+                )
                 update_agent("bull", "done", message="LLM Bull analysis completed")
                 update_agent("bear", "done", message="LLM Bear analysis completed")
                 update_agent("judge", "done", message="LLM Judge analysis completed")
@@ -729,6 +834,8 @@ def run_agents(mode, run_id):
                 analysis = rule_based_analysis
                 fallback_count += 1
 
+                update_agent("fundamentalist", "done", message="Rule-based Fundamentalist fallback used")
+                update_agent("newsdesk", "done", message="Rule-based Newsdesk fallback used")
                 update_agent("bull", "done", message="Rule-based Bull fallback used")
                 update_agent("bear", "done", message="Rule-based Bear fallback used")
                 update_agent("judge", "done", message="Rule-based Judge fallback used")
@@ -744,8 +851,31 @@ def run_agents(mode, run_id):
                 min(10, int(decision.get("confidence", 5)))
             )
 
+            rag_sources = analysis.get("rag_sources") or []
+            if not rag_sources and isinstance(rag_evidence, dict):
+                rag_sources = [
+                    {
+                        "source_id": f"R{i + 1}",
+                        "company": (chunk.get("metadata") or {}).get("company"),
+                        "symbol": (chunk.get("metadata") or {}).get("symbol"),
+                        "document": (chunk.get("metadata") or {}).get("document_name"),
+                        "section": (chunk.get("metadata") or {}).get("section"),
+                        "publication_date": (chunk.get("metadata") or {}).get("publication_date"),
+                        "source_url": (chunk.get("metadata") or {}).get("source_url"),
+                        "source_tier": (chunk.get("metadata") or {}).get("source_tier", 1),
+                        "source_credibility": (
+                            "Official company/regulatory source"
+                            if (chunk.get("metadata") or {}).get("source_tier", 1) == 3
+                            else "Third-party source"
+                        ),
+                        "page": (chunk.get("metadata") or {}).get("page"),
+                    }
+                    for i, chunk in enumerate((rag_evidence.get("chunks") or [])[:8])
+                    if isinstance(chunk, dict) and (chunk.get("metadata") or {}).get("source_tier", 1) != 0
+                ]
+
             result = {
-                "symbol": evidence.get("symbol", "UNKNOWN"),
+                "symbol": symbol or evidence.get("symbol", "UNKNOWN"),
                 "name": evidence.get("name", "Unknown stock"),
                 "cap_segment": evidence.get("cap_segment", "unknown"),
                 "verdict": verdict,
@@ -759,6 +889,7 @@ def run_agents(mode, run_id):
                 "price": evidence.get("price", {}),
                 "evidence": evidence,
                 "scores": analysis.get("scores", {}),
+                "rag_sources": rag_sources,
                 "bull_score": decision.get("bull_score"),
                 "bear_score": decision.get("bear_score"),
                 "net": decision.get("net"),
@@ -794,38 +925,40 @@ def run_agents(mode, run_id):
                     for item in results
                 )
 
-            
-            # Save the complete stock analysis in SQLite.
-        history_data = {
-            "evidence": evidence,
-            "rag_evidence": rag_evidence,
-            "price": result.get("price", {}),
-            "scores": result.get("scores", {}),
-            "bull_score": result.get("bull_score"),
-            "bear_score": result.get("bear_score"),
-            "net": result.get("net"),
-            "key_catalyst": result.get("key_catalyst"),
-            "analysis_engine": result.get("analysis_engine"),
-            "llm_used": result.get("llm_used"),
-            "data_source": result.get("data_source"),
-        }
+            # Save the complete stock analysis in SQLite (inside the loop for every stock!).
+            history_data = {
+                "name": result.get("name"),
+                "cap_segment": result.get("cap_segment"),
+                "evidence": evidence,
+                "rag_evidence": rag_evidence,
+                "rag_sources": rag_sources,
+                "price": result.get("price", {}),
+                "scores": result.get("scores", {}),
+                "bull_score": result.get("bull_score"),
+                "bear_score": result.get("bear_score"),
+                "net": result.get("net"),
+                "key_catalyst": result.get("key_catalyst"),
+                "analysis_engine": result.get("analysis_engine"),
+                "llm_used": result.get("llm_used"),
+                "data_source": result.get("data_source"),
+            }
 
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute("""
-                INSERT INTO verdicts
-                (run_id, symbol, verdict, confidence, rationale, evidence_json)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (
-                run_id,
-                result["symbol"],
-                result["verdict"],
-                result["confidence"],
-                result["rationale"],
-                json.dumps(history_data, ensure_ascii=False)
-            ))
-            conn.commit()
+            with get_db_connection() as conn:
+                conn.execute("""
+                    INSERT INTO verdicts
+                    (run_id, symbol, verdict, confidence, rationale, evidence_json)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                """, (
+                    run_id,
+                    result["symbol"],
+                    result["verdict"],
+                    result["confidence"],
+                    result["rationale"],
+                    json.dumps(history_data, ensure_ascii=False)
+                ))
+                conn.commit()
 
-            # Messenger: send qualifying BUY alerts after the verdict is saved.
+            # Messenger: send qualifying BUY alerts outside the DB transaction.
             update_agent("messenger", "working", {
                 "Sent": telegram_sent,
                 "Engine": "Telegram API" if telegram_is_configured() else "Not configured",
@@ -844,7 +977,7 @@ def run_agents(mode, run_id):
             }, (
                 f"Sent {telegram_sent}; failed {telegram_failed}; skipped {telegram_skipped}"
             ))
-    
+
         # Calculate final statistics from processed evidence.
         evidence_list = [item["evidence"] for item in results]
 
@@ -865,6 +998,10 @@ def run_agents(mode, run_id):
         avg_rvol = average_available(
             item.get("rvol") for item in technicals_list
         )
+        covered_count = sum(
+            1 for item in analyst_list
+            if any(item.get(k) is not None for k in ("upside_pct", "target_mean", "consensus", "buy_pct"))
+        )
         avg_upside = average_available(
             item.get("upside_pct") for item in analyst_list
         )
@@ -876,7 +1013,7 @@ def run_agents(mode, run_id):
         )
 
         headlines = sum(
-            int(item.get("headline_count") or 0)
+            int(item.get("headline_count") or item.get("total") or 0)
             for item in news_list
         )
         positive_news = sum(
@@ -903,24 +1040,26 @@ def run_agents(mode, run_id):
             "Avg RVOL": avg_rvol if avg_rvol is not None else "N/A",
         }, "Technical evidence processed")
 
-                # Complete Fundamentalist.
+        # Complete Fundamentalist (keys match AGENTS stats: Covered, Avg upside).
         update_agent("fundamentalist", "done", {
-            "Analyzed": len(results),
+            "Covered": covered_count,
+            "Avg upside": f"{avg_upside:.1f}%" if avg_upside is not None else "N/A",
             "LLM runs": llm_success_count,
             "Fallbacks": fallback_count,
         }, (
-            f"LLM completed for {llm_success_count} stocks; "
-            f"rule-based fallback for {fallback_count}"
+            f"Covered {covered_count}/{len(results)}; "
+            f"LLM completed for {llm_success_count}, fallback for {fallback_count}"
         ))
 
-        # Complete Newsdesk.
+        # Complete Newsdesk (keys match AGENTS stats: Headlines, Net tone).
         update_agent("newsdesk", "done", {
-            "Analyzed": len(results),
+            "Headlines": headlines,
+            "Net tone": net_tone,
             "LLM runs": llm_success_count,
             "Fallbacks": fallback_count,
         }, (
-            f"LLM completed for {llm_success_count} stocks; "
-            f"rule-based fallback for {fallback_count}"
+            f"{headlines} headlines ({net_tone}); "
+            f"LLM completed for {llm_success_count}, fallback for {fallback_count}"
         ))
 
         # Final Bull statistics.
@@ -996,7 +1135,7 @@ def run_agents(mode, run_id):
             state["error"] = None
 
         # Mark the run as successfully completed.
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db_connection() as conn:
             conn.execute(
                 "UPDATE runs SET finished_at = ?, engine = ?, status = ? WHERE id = ?",
                 (
@@ -1008,9 +1147,6 @@ def run_agents(mode, run_id):
             )
             conn.commit()
 
-
-
-    
     except Exception as exc:
         app.logger.exception("Agent run failed")
 
@@ -1020,7 +1156,7 @@ def run_agents(mode, run_id):
             state["error"] = str(exc)
             state["last_updated"] = now_ist()
 
-        with sqlite3.connect(DB_PATH) as conn:
+        with get_db_connection() as conn:
             conn.execute(
                 "UPDATE runs SET finished_at = ?, status = ? WHERE id = ?",
                 (now_ist(), "error", run_id)
@@ -1042,7 +1178,6 @@ def index():
 
 @app.post("/start")
 def start():
-    print(">>> START ROUTE HIT <<<", flush=True)
     body = request.get_json(silent=True) or {}
     mode = body.get("mode", "demo")
 
@@ -1052,29 +1187,32 @@ def start():
     with state_lock:
         if state["running"]:
             return jsonify({"error": "An agent run is already in progress"}), 409
+        state["running"] = True
+        state["mode"] = mode
+        state["phase"] = "queued"
+        state["error"] = None
+        state["last_updated"] = now_ist()
 
-    init_db()
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.execute(
-            "INSERT INTO runs (started_at, mode, status) VALUES (?, ?, ?)",
-            (now_ist(), mode, "queued")
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.execute(
+                "INSERT INTO runs (started_at, mode, status) VALUES (?, ?, ?)",
+                (now_ist(), mode, "queued")
+            )
+            run_id = cursor.lastrowid
+            conn.commit()
+
+        thread = threading.Thread(
+            target=run_agents, args=(mode, run_id), daemon=True
         )
-        run_id = cursor.lastrowid
-        
-                # Recover runs left unfinished by a previous application shutdown.
-        conn.execute("""
-            UPDATE runs
-            SET status = 'interrupted',
-                finished_at = ?
-            WHERE status IN ('running', 'queued')
-        """, (now_ist(),))
-        conn.commit()
+        thread.start()
+    except Exception:
+        with state_lock:
+            state["running"] = False
+            state["phase"] = "error"
+            state["last_updated"] = now_ist()
+        raise
 
-    thread = threading.Thread(
-        target=run_agents, args=(mode, run_id), daemon=True
-    )
-    thread.start()
-    print(">>> BACKGROUND THREAD LAUNCHED <<<", flush=True)
     return jsonify({"ok": True, "run_id": run_id, "mode": mode}), 202
 
 
@@ -1084,11 +1222,18 @@ def status():
         snapshot = json.loads(json.dumps(state))
     return jsonify(snapshot)
 
+
+@app.get("/api/universe")
+def api_universe():
+    """Return the configured stock universe dynamically from universe.json."""
+    return jsonify({"symbols": load_universe()})
+
+
 @app.get("/history")
 def research_history():
     """Return the latest 50 research runs."""
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         conn.row_factory = sqlite3.Row
 
         rows = conn.execute("""
@@ -1122,7 +1267,7 @@ def research_history():
 def research_history_detail(run_id):
     """Return the complete stock analysis for a selected run."""
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         conn.row_factory = sqlite3.Row
 
         run = conn.execute("""
@@ -1155,12 +1300,41 @@ def research_history_detail(run_id):
         else:
             details = {"evidence": saved_data}
 
+        evidence = details.get("evidence", {}) if isinstance(details.get("evidence"), dict) else {}
+        rag_evidence = details.get("rag_evidence")
+        rag_sources = details.get("rag_sources") or []
+        if not rag_sources and isinstance(rag_evidence, dict):
+            rag_sources = [
+                {
+                    "source_id": f"R{i + 1}",
+                    "company": (chunk.get("metadata") or {}).get("company"),
+                    "symbol": (chunk.get("metadata") or {}).get("symbol"),
+                    "document": (chunk.get("metadata") or {}).get("document_name"),
+                    "section": (chunk.get("metadata") or {}).get("section"),
+                    "publication_date": (chunk.get("metadata") or {}).get("publication_date"),
+                    "source_url": (chunk.get("metadata") or {}).get("source_url"),
+                    "source_tier": (chunk.get("metadata") or {}).get("source_tier", 1),
+                    "source_credibility": (
+                        "Official company/regulatory source"
+                        if (chunk.get("metadata") or {}).get("source_tier", 1) == 3
+                        else "Third-party source"
+                    ),
+                    "page": (chunk.get("metadata") or {}).get("page"),
+                }
+                for i, chunk in enumerate((rag_evidence.get("chunks") or [])[:8])
+                if isinstance(chunk, dict) and (chunk.get("metadata") or {}).get("source_tier", 1) != 0
+            ]
+
         verdicts.append({
             "symbol": row["symbol"],
+            "name": details.get("name") or evidence.get("name") or row["symbol"],
+            "cap_segment": details.get("cap_segment") or evidence.get("cap_segment") or "unknown",
             "verdict": row["verdict"],
             "confidence": row["confidence"],
             "rationale": row["rationale"],
-            "evidence": details.get("evidence", {}),
+            "evidence": evidence,
+            "rag_evidence": rag_evidence,
+            "rag_sources": rag_sources,
             "price": details.get("price", {}),
             "scores": details.get("scores", {}),
             "bull_score": details.get("bull_score"),
@@ -1178,20 +1352,30 @@ def research_history_detail(run_id):
     })
 
 
+def _is_same_ist_date(timestamp_str, target_date):
+    """Parse an ISO timestamp (handling legacy local offsets) and check its IST date."""
+    if not timestamp_str:
+        return False
+    try:
+        dt = datetime.fromisoformat(str(timestamp_str))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=IST)
+        return dt.astimezone(IST).date() == target_date
+    except (ValueError, TypeError):
+        return False
+
+
 @app.post("/telegram/daily-summary")
 def telegram_daily_summary():
-    """Send a summary of completed research verdicts recorded today."""
+    """Send a summary of completed research verdicts recorded today (IST)."""
     if not telegram_is_configured():
         return jsonify({"ok": False, "error": "Telegram is not configured. Check TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env."}), 503
 
     local_now = datetime.now(IST)
-    day_start_dt = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-    day_start = day_start_dt.isoformat(timespec="seconds")
-    day_end = (day_start_dt + timedelta(days=1)).isoformat(timespec="seconds")
-    scheduled = request.args.get("scheduled") == "1"
-    summary_date = local_now.date().isoformat()
+    today_date = local_now.date()
+    summary_date = today_date.isoformat()
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         already_sent = conn.execute(
             "SELECT 1 FROM telegram_daily_summaries WHERE summary_date = ? AND status = 'sent'",
             (summary_date,),
@@ -1200,16 +1384,17 @@ def telegram_daily_summary():
     if already_sent:
         return jsonify({"ok": True, "message": "Today's daily summary was already sent."})
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         conn.row_factory = sqlite3.Row
-        rows = conn.execute("""
+        all_rows = conn.execute("""
             SELECT v.symbol, v.verdict, v.confidence, v.rationale, r.mode, r.started_at
             FROM verdicts v
             JOIN runs r ON r.id = v.run_id
             WHERE r.status = 'completed'
-              AND r.started_at >= ? AND r.started_at < ?
             ORDER BY v.confidence DESC, v.symbol ASC
-        """, (day_start, day_end)).fetchall()
+        """).fetchall()
+
+    rows = [row for row in all_rows if _is_same_ist_date(row["started_at"], today_date)]
 
     if not rows:
         return jsonify({"ok": False, "error": "No completed research results are recorded for today yet. Run TradeVista first."}), 404
@@ -1255,15 +1440,15 @@ def telegram_daily_summary():
             raise RuntimeError(payload.get("description", "Telegram API rejected the summary"))
     except (requests.RequestException, ValueError, RuntimeError) as exc:
         app.logger.warning("Daily Telegram summary failed: %s", exc)
-        with sqlite3.connect(DB_PATH) as conn:
-                conn.execute(
-                    "INSERT OR REPLACE INTO telegram_daily_summaries (summary_date, status, error) VALUES (?, 'failed', ?)",
-                    (summary_date, str(exc)[:250]),
-                )
-                conn.commit()
+        with get_db_connection() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO telegram_daily_summaries (summary_date, status, error) VALUES (?, 'failed', ?)",
+                (summary_date, str(exc)[:250]),
+            )
+            conn.commit()
         return jsonify({"ok": False, "error": f"Telegram delivery failed: {str(exc)[:250]}"}), 502
 
-    with sqlite3.connect(DB_PATH) as conn:
+    with get_db_connection() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO telegram_daily_summaries (summary_date, status, sent_at, error) VALUES (?, 'sent', ?, NULL)",
             (summary_date, datetime.now(IST).isoformat(timespec="seconds")),
@@ -1277,12 +1462,11 @@ def telegram_daily_summary():
         "counts": counts,
         "top_buy": top_buy["symbol"] if top_buy else None,
     })
-    
-    
+
+
 @app.post("/api/chat")
 def chat():
     global rag_pipeline
-    
 
     body = request.get_json(silent=True) or {}
 
@@ -1295,7 +1479,9 @@ def chat():
     if not isinstance(question, str) or not question.strip():
         return jsonify({"error": "Please enter a question."}), 400
 
-    symbol = symbol.strip().upper()
+    symbol = normalize_symbol(symbol)
+    if not symbol:
+        return jsonify({"error": "A valid company symbol is required."}), 400
     question = question.strip()
 
     try:
@@ -1315,6 +1501,8 @@ def chat():
             "symbol": symbol,
             "answer": result.get("answer", ""),
             "citations": result.get("citations", []),
+            "retrieval_mode": result.get("retrieval_mode"),
+            "errors": result.get("errors", []),
             "insufficient_evidence": result.get(
                 "insufficient_evidence", False
             )
@@ -1332,33 +1520,42 @@ def chat():
 
 @app.get("/config")
 def config():
+    universe = load_universe()
+    provider = os.getenv("LLM_PROVIDER", "none").strip().lower()
     return jsonify({
         "brand": os.getenv("BRAND", "TradeVista AI"),
         "agent_count": len(AGENTS),
         "confidence_threshold": int(os.getenv("CONFIDENCE_THRESHOLD", "7")),
         "telegram_configured": telegram_is_configured(),
+        "tavily_configured": bool((os.getenv("TAVILY_API_KEY") or "").strip()),
+        "llm_provider": provider,
         "mode_options": ["demo", "live"],
-        "live_mode_ready": True
+        "live_mode_ready": True,
+        "universe": universe,
     })
 
 
 def daily_summary_scheduler():
-    """Send one automatic Telegram summary per day at 18:00 Asia/Kolkata."""
+    """Send one automatic Telegram summary per day at 18:00 Asia/Kolkata with backoff on failure."""
     app.logger.info("Daily Telegram summary scheduler started (18:00 IST).")
+    last_attempt_ts = 0.0
+    retry_interval_seconds = 300.0  # Avoid 30s retry storms when Telegram fails or has no runs.
+
     while True:
         now = datetime.now(IST)
         scheduled_time = now.replace(
             hour=DAILY_SUMMARY_HOUR, minute=DAILY_SUMMARY_MINUTE,
             second=0, microsecond=0,
         )
-        if now >= scheduled_time:
+        if now >= scheduled_time and telegram_is_configured():
             day_key = now.date().isoformat()
-            with sqlite3.connect(DB_PATH) as conn:
+            with get_db_connection() as conn:
                 sent = conn.execute(
                     "SELECT 1 FROM telegram_daily_summaries WHERE summary_date = ? AND status = 'sent'",
                     (day_key,),
                 ).fetchone()
-            if not sent:
+            if not sent and (time.monotonic() - last_attempt_ts >= retry_interval_seconds or last_attempt_ts == 0.0):
+                last_attempt_ts = time.monotonic()
                 try:
                     with app.test_client() as client:
                         response = client.post("/telegram/daily-summary?scheduled=1")
@@ -1370,7 +1567,6 @@ def daily_summary_scheduler():
                 except Exception:
                     app.logger.exception("Scheduled Telegram summary attempt failed")
         time.sleep(30)
-
 
 
 init_db()
