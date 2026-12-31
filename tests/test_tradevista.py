@@ -622,9 +622,158 @@ def test_dashboard_html_contains_phase3_features(temp_app):
     assert res.status_code == 200
     body = res.get_data(as_text=True)
     assert "historySection" in body
+    assert 'href="/history/all"' in body
+    assert "/history?limit=5" in body
     assert "chatFab" in body
     assert "telegramBadge" in body
     assert "thresholdBadge" in body
     assert "renderSafeMarkdown" in body
+    assert 'list="companySuggestions"' in body
+    assert '<select id="chatCompany"' not in body
+    assert "chatLiveToggle" in body
     assert '<option value="RELIANCE" selected>' not in body
     assert "setInterval(pollStatus, 500)" not in body
+
+
+def test_history_limit_and_dedicated_all_page(temp_app):
+    with temp_app.get_db_connection() as conn:
+        for i in range(7):
+            conn.execute(
+                "INSERT INTO runs (started_at, finished_at, mode, engine, status) VALUES (?, ?, ?, ?, ?)",
+                (f"2026-12-3{i}T10:00:00+05:30", f"2026-12-3{i}T10:01:00+05:30", "demo", "rule-based scoring", "completed"),
+            )
+        conn.commit()
+
+    client = temp_app.app.test_client()
+    recent = client.get("/history?limit=5").get_json()
+    assert len(recent["history"]) == 5
+    assert recent["total_count"] == 7
+    assert recent["history"][0]["id"] > recent["history"][-1]["id"]
+
+    full = client.get("/history?limit=200").get_json()
+    assert len(full["history"]) == 7
+    assert full["total_count"] == 7
+
+    page = client.get("/history/all")
+    assert page.status_code == 200
+    html_body = page.get_data(as_text=True)
+    assert "Past Research Runs" in html_body
+    assert 'href="/"' in html_body
+    assert "/history?limit=200" in html_body
+
+
+def test_source_discovery_resolves_any_company_and_tiers_correctly():
+    with patch.dict(os.environ, {"TAVILY_API_KEY": ""}, clear=False):
+        discovery = SourceDiscovery()
+
+        # Known company resolved by name
+        infy = discovery.resolve_company("Infosys")
+        assert infy["symbol"] == "INFY"
+        assert discovery.get_source_tier("https://www.infosys.com/news", "Infosys") == 3
+
+        # Arbitrary custom company not in universe.json
+        nvda = discovery.resolve_company("NVIDIA")
+        assert nvda["symbol"] == "NVIDIA"
+        assert nvda["name"] == "NVIDIA"
+        assert nvda.get("is_custom") is True
+
+        # Custom company regulatory domain is Tier 3, general web site is Tier 1 (not Tier 0!)
+        assert discovery.get_source_tier("https://www.sec.gov/edgar/nvda", "NVIDIA") == 3
+        assert discovery.get_source_tier("https://www.reuters.com/tech/nvidia", "NVIDIA") == 1
+        assert discovery.get_source_tier("https://www.google.com/search?q=nvidia", "NVIDIA") == 0
+
+        queries = discovery.build_queries(nvda["symbol"], "latest earnings", company=nvda)
+        assert any("NVIDIA latest earnings" in q for q in queries)
+
+
+def test_rag_pipeline_custom_company_live_tavily_and_snippet_fallback(tmp_path, monkeypatch):
+    import rag.pipeline as pipe_mod
+    import rag.retrieval as ret_mod
+
+    monkeypatch.setattr(pipe_mod, "INDEX_DIR", tmp_path)
+    monkeypatch.setattr(ret_mod, "INDEX_DIR", tmp_path)
+
+    with patch.dict(os.environ, {"TAVILY_API_KEY": "fake-tavily-key", "LLM_PROVIDER": "openai"}, clear=False):
+        with patch.object(pipe_mod, "HybridRetriever") as MockRet:
+            embed = FakeEmbeddingModel(dim=8)
+            real_ret = HybridRetriever(embedding_model=embed)
+            MockRet.return_value = real_ret
+
+            pipeline = DynamicRAGPipeline(max_sources=2)
+
+            fake_tavily_sources = [
+                {
+                    "company": "Tata Motors",
+                    "symbol": "TATAMOTORS",
+                    "sector": "General",
+                    "title": "Tata Motors Q3 EV Sales Update",
+                    "url": "https://example.com/tata-motors-ev",
+                    "snippet": (
+                        "Tata Motors reported strong electric vehicle revenue growth in Q3 "
+                        "driven by higher passenger EV deliveries and expanding charging partnerships."
+                    ),
+                    "relevance_score": 0.92,
+                    "published_date": "2026-12-20",
+                    "source_tier": 1,
+                    "query": "Tata Motors latest EV growth",
+                }
+            ]
+
+            with patch.object(pipeline.discovery, "discover", return_value=fake_tavily_sources) as mock_disc:
+                # Simulate target website blocking scraper (403) so snippet fallback triggers.
+                with patch.object(pipeline.fetcher, "fetch", side_effect=RuntimeError("403 Forbidden")):
+                    with patch("rag.generator._call_llm", return_value={
+                        "answer": "Tata Motors showed strong EV revenue growth in Q3 [1].",
+                        "citations": [{"source_number": 1}],
+                        "insufficient_evidence": False,
+                    }):
+                        res = pipeline.ask(
+                            symbol="Tata Motors",
+                            question="EV growth",
+                            top_k=5,
+                            force_live=True,
+                        )
+
+    assert mock_disc.call_count == 1
+    assert res["symbol"] == "TATAMOTORS"
+    assert res["company"] == "Tata Motors"
+    assert res["retrieval_mode"] == "live_web"
+    assert res["sources_processed"] == 1
+    assert len(res["citations"]) == 1
+    assert res["citations"][0]["document"] == "Tata Motors Q3 EV Sales Update"
+    assert res["citations"][0]["source_url"] == "https://example.com/tata-motors-ev"
+
+
+def test_api_chat_accepts_arbitrary_company_and_force_live(temp_app):
+    client = temp_app.app.test_client()
+    fake_result = {
+        "symbol": "APPLE",
+        "company": "Apple",
+        "answer": "Apple services revenue reached a record high [1].",
+        "citations": [{"source_number": 1, "document": "Apple Newsroom", "source_url": "https://www.apple.com/newsroom"}],
+        "retrieval_mode": "live_web",
+        "sources_processed": 1,
+        "errors": [],
+        "insufficient_evidence": False,
+    }
+    with patch.object(temp_app, "rag_pipeline", None):
+        with patch("app.DynamicRAGPipeline") as MockPipe:
+            MockPipe.return_value.ask.return_value = fake_result
+            res = client.post(
+                "/api/chat",
+                json={"company": "Apple", "question": "latest services revenue", "force_live": True},
+            )
+
+    assert res.status_code == 200
+    payload = res.get_json()
+    assert payload["ok"] is True
+    assert payload["company"] == "Apple"
+    assert payload["symbol"] == "APPLE"
+    assert payload["sources_processed"] == 1
+    assert payload["retrieval_mode"] == "live_web"
+    MockPipe.return_value.ask.assert_called_once_with(
+        symbol="Apple",
+        question="latest services revenue",
+        top_k=5,
+        force_live=True,
+    )

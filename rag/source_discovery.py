@@ -1,6 +1,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -21,7 +22,8 @@ class SourceDiscovery:
     REGULATORY_DOMAINS = [
         "nseindia.com",
         "bseindia.com",
-        "sebi.gov.in"
+        "sebi.gov.in",
+        "sec.gov",
     ]
 
     EXCLUDED_DOMAINS = [
@@ -37,7 +39,7 @@ class SourceDiscovery:
         self.api_key = (os.getenv("TAVILY_API_KEY") or "").strip() or None
 
     def is_configured(self):
-        return bool(self.api_key)
+        return bool(self.api_key or (os.getenv("TAVILY_API_KEY") or "").strip())
 
     @staticmethod
     def _normalize_symbol(symbol):
@@ -49,24 +51,60 @@ class SourceDiscovery:
                 cleaned = cleaned[:-len(suffix)]
         return cleaned.strip()
 
-    def get_company(self, symbol):
-        target = self._normalize_symbol(symbol)
+    @staticmethod
+    def _compact_key(text):
+        return re.sub(r"[^A-Z0-9]+", "", (text or "").upper())
+
+    def resolve_company(self, identifier):
+        """
+        Resolve a company from universe.json by symbol or name, or construct
+        a generic dynamic descriptor for any arbitrary company/ticker.
+        """
+        if not isinstance(identifier, str) or not identifier.strip():
+            raise ValueError("A valid company name or symbol is required.")
+
+        raw = identifier.strip()
+        target_symbol = self._normalize_symbol(raw)
+        target_compact = self._compact_key(target_symbol)
 
         for company in self.universe:
-            if self._normalize_symbol(company["symbol"]) == target:
+            uni_sym = self._normalize_symbol(company.get("symbol", ""))
+            uni_name = company.get("name", "")
+            if (
+                uni_sym == target_symbol
+                or (target_compact and self._compact_key(uni_sym) == target_compact)
+                or (target_compact and self._compact_key(uni_name) == target_compact)
+            ):
                 return company
 
-        raise ValueError(f"Unknown stock symbol: {symbol}")
+        slug = target_compact[:24] or "CUSTOM"
+        return {
+            "symbol": slug,
+            "name": raw,
+            "sector": "General",
+            "official_domains": [],
+            "is_custom": True,
+        }
 
-    def build_queries(self, symbol, question):
+    def get_company(self, symbol):
+        """Return matching company metadata from universe.json or a dynamic descriptor."""
+        return self.resolve_company(symbol)
 
-        company = self.get_company(symbol)
+    def build_queries(self, symbol, question, company=None):
+        company = company or self.resolve_company(symbol)
         name = company["name"]
+
+        if company.get("is_custom"):
+            return [
+                f"{name} {question}",
+                f"{name} latest financial results news overview",
+                f"{name} investor relations official filings annual report",
+            ]
 
         return [
             f"{name} {question} official company information",
             f"{name} annual report quarterly financial results",
-            f"{name} NSE BSE corporate filings announcements"
+            f"{name} NSE BSE corporate filings announcements",
         ]
 
     @staticmethod
@@ -117,13 +155,12 @@ class SourceDiscovery:
         ):
             return 3
 
-        # Official company domains from universe.json.
+        # Official company domains from universe.json (custom companies remain Tier 1).
         if symbol:
-
             try:
-                company = self.get_company(symbol)
+                company = self.resolve_company(symbol)
             except ValueError:
-                return 0
+                return 1
 
             official_domains = company.get("official_domains", [])
 
@@ -172,10 +209,9 @@ class SourceDiscovery:
 
         return response.json().get("results", [])
 
-    def discover(self, symbol, question):
-        symbol = self._normalize_symbol(symbol)
-        company = self.get_company(symbol)
-        queries = self.build_queries(symbol, question)
+    def discover(self, symbol, question, company=None):
+        company = company or self.resolve_company(symbol)
+        queries = self.build_queries(company["symbol"], question, company=company)
 
         all_sources = {}
 
@@ -190,7 +226,7 @@ class SourceDiscovery:
                 if not url:
                     continue
 
-                source_tier = self.get_source_tier(url, symbol)
+                source_tier = self.get_source_tier(url, company["symbol"])
 
                 # Do not ingest excluded sources.
                 if source_tier == 0:
@@ -199,7 +235,7 @@ class SourceDiscovery:
                 all_sources[url] = {
                     "company": company["name"],
                     "symbol": company["symbol"],
-                    "sector": company["sector"],
+                    "sector": company.get("sector", "General"),
                     "title": result.get("title", ""),
                     "url": url,
                     "snippet": result.get("content", ""),

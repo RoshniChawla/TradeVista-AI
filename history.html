@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeVista AI | Research History</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --text: #172033;
+      --muted: #748096;
+      --border: #e5eaf1;
+      --primary: #4f46e5;
+      --primary-light: #eef2ff;
+      --green: #16865b;
+      --green-bg: #e9f8f0;
+      --red: #c43d4b;
+      --red-bg: #fff0f1;
+      --amber: #a66b0b;
+      --amber-bg: #fff7e5;
+      --shadow: 0 3px 14px rgba(30, 45, 75, 0.035);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      font-size: 14px;
+    }
+
+    button, select, input { font: inherit; }
+
+    .container {
+      width: min(1440px, 100%);
+      margin: auto;
+      padding: 28px 32px 48px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 45px;
+      height: 45px;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      color: white;
+      background: linear-gradient(135deg, #635bff, #4338ca);
+      font-size: 23px;
+      font-weight: 800;
+    }
+
+    h1 { font-size: 22px; margin: 0 0 5px; letter-spacing: -.5px; }
+    .subtitle, .stock-name { color: var(--muted); }
+    .subtitle { font-size: 13px; }
+    .stock-name { font-size: 11px; margin-top: 4px; }
+
+    .secondary-button {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 14px;
+      background: white;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .secondary-button:hover:not(:disabled) {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .history-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .toolbar {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .filters input, .filters select {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      background: white;
+      color: var(--text);
+      font-size: 12px;
+      outline-color: var(--primary);
+    }
+
+    .filters input { min-width: 220px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 790px; }
+
+    th {
+      text-align: left;
+      background: #fafbfe;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 13px 17px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 15px 17px;
+      border-bottom: 1px solid #edf0f5;
+      vertical-align: middle;
+      font-size: 12px;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    .stock-symbol { font-weight: 750; font-size: 13px; }
+    .confidence { font-weight: 750; }
+    .rationale { max-width: 350px; line-height: 1.55; }
+    .price { font-weight: 650; white-space: nowrap; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-weight: 750;
+      font-size: 10px;
+      letter-spacing: .3px;
+    }
+
+    .badge-buy, .badge-completed { background: var(--green-bg); color: var(--green); }
+    .badge-watch, .badge-running { background: var(--amber-bg); color: var(--amber); }
+    .badge-avoid, .badge-error { background: var(--red-bg); color: var(--red); }
+    .badge-interrupted { background: #f1f5f9; color: #475569; }
+
+    .empty-state {
+      padding: 42px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-state strong { display: block; color: var(--text); margin-bottom: 6px; }
+
+    .history-detail-box {
+      border-top: 1px solid var(--border);
+      background: #fafbfe;
+      padding: 20px;
+    }
+
+    .history-detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .analysis-details { padding: 8px 4px; }
+    .analysis-details summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 6px 0; }
+
+    .analysis-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .analysis-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: white;
+      min-width: 0;
+    }
+
+    .analysis-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .analysis-card ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
+    .analysis-summary { font-size: 12px; line-height: 1.55; color: #334155; margin: 0 0 8px; }
+    .analysis-subhead { margin: 9px 0 4px; font-size: 11px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: .3px; }
+    .rag-sources-card { grid-column: 1 / -1; }
+
+    .rag-source-item {
+      padding: 8px 0;
+      border-bottom: 1px solid #edf0f5;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .rag-source-item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .rag-source-item a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .rag-source-item a:hover { text-decoration: underline; }
+
+    .mini-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 650;
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .mini-badge.official { background: var(--green-bg); color: var(--green); }
+    .mini-badge.thirdparty { background: #f1f5f9; color: #475569; }
+
+    .cite-chip {
+      display: inline-block;
+      padding: 0 5px;
+      margin: 0 1px;
+      border-radius: 4px;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 10px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .alert.error {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      color: var(--red);
+      background: var(--red-bg);
+    }
+
+    @media (max-width: 750px) {
+      .container { padding: 18px 14px 36px; }
+      .analysis-grid { grid-template-columns: 1fr; }
+      .filters input { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">T</div>
+        <div>
+          <h1 id="brandTitle">TradeVista AI — Past Research Runs</h1>
+          <div class="subtitle" id="historyCountNote">Complete SQLite history of agent runs, verdicts &amp; RAG evidence</div>
+        </div>
+      </div>
+      <div class="filters">
+        <a href="/" class="secondary-button">← Back to Dashboard</a>
+        <button id="refreshBtn" type="button" class="secondary-button">↻ Refresh</button>
+      </div>
+    </header>
+
+    <section class="history-panel">
+      <div class="toolbar">
+        <strong>All recorded runs</strong>
+        <div class="filters">
+          <input type="text" id="searchInput" placeholder="Search run #, engine, or mode..." />
+          <select id="modeFilter" aria-label="Filter by mode">
+            <option value="">All modes</option>
+            <option value="demo">Demo</option>
+            <option value="live">Live</option>
+          </select>
+          <select id="statusFilter" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="completed">Completed</option>
+            <option value="running">Running</option>
+            <option value="queued">Queued</option>
+            <option value="error">Error</option>
+            <option value="interrupted">Interrupted</option>
+          </select>
+        </div>
+      </div>
+      <div id="historyContent">
+        <div class="empty-state"><strong>Loading past research runs…</strong></div>
+      </div>
+      <div id="historyDetail" class="history-detail-box" hidden></div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let allRuns = [];
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;"
+      })[ch]);
+    }
+
+    function safeHttpUrl(url) {
+      if (!url) return null;
+      try {
+        const parsed = new URL(url);
+        return (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function number(value, digits = 1) {
+      if (value === null || value === undefined || value === "") return "N/A";
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed.toLocaleString(undefined, { maximumFractionDigits: digits }) : "N/A";
+    }
+
+    function money(value) {
+      if (value === null || value === undefined || value === "") return "N/A";
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? "₹" + parsed.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "N/A";
+    }
+
+    function linkifyRagIds(text, sourceMap) {
+      return escapeHtml(text).replace(/\[(R\d+)\]/g, (_, id) => {
+        const src = sourceMap[id];
+        if (!src) return `<span class="cite-chip">${escapeHtml(id)}</span>`;
+        const href = safeHttpUrl(src.source_url);
+        const title = escapeHtml(src.document || src.source_url || id);
+        return href
+          ? `<a class="cite-chip" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" title="${title}">${escapeHtml(id)}</a>`
+          : `<span class="cite-chip" title="${title}">${escapeHtml(id)}</span>`;
+      });
+    }
+
+    function buildVerdictTable(verdicts = []) {
+      if (!verdicts.length) {
+        return `<div class="stock-name">No stock verdicts were recorded for this run.</div>`;
+      }
+      return `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>STOCK</th>
+                <th>VERDICT</th>
+                <th>CONFIDENCE</th>
+                <th>JUDGE'S REASONING</th>
+                <th>PRICE</th>
+                <th>DAY CHANGE</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${verdicts.map(item => {
+                const verdict = ["BUY", "WATCH", "AVOID"].includes(item.verdict) ? item.verdict : "WATCH";
+                const badgeClass = verdict === "BUY" ? "badge-buy" : verdict === "AVOID" ? "badge-avoid" : "badge-watch";
+                const price = item.price || {};
+                const change = price.day_change_pct;
+                const changeClass = Number(change) > 0 ? "positive" : Number(change) < 0 ? "negative" : "";
+                const scores = item.scores || {};
+                const bull = scores.Bull || {};
+                const bear = scores.Bear || {};
+                const technician = scores.Technician || {};
+                const fundamentalist = scores.Fundamentalist || {};
+                const newsdesk = scores.Newsdesk || {};
+                const ragSources = Array.isArray(item.rag_sources) ? item.rag_sources : [];
+                const sourceMap = {};
+                ragSources.forEach(s => { if (s && s.source_id) sourceMap[s.source_id] = s; });
+                const reasonsList = (list) => Array.isArray(list) && list.length
+                  ? list.map(r => `<li>${linkifyRagIds(r, sourceMap)}</li>`).join("")
+                  : "<li>No specific reasons available.</li>";
+                const scoreText = (v) => v == null ? "N/A" : `${number(v, 0)}/100`;
+                const debateSource = item.llm_used ? "LLM AI" : "Rule-based fallback";
+
+                const fundExtra = fundamentalist.llm_used ? `
+                  ${fundamentalist.summary ? `<p class="analysis-summary">${linkifyRagIds(fundamentalist.summary, sourceMap)}</p>` : ""}
+                  ${Array.isArray(fundamentalist.strengths) && fundamentalist.strengths.length ? `<div class="analysis-subhead">Strengths</div><ul>${reasonsList(fundamentalist.strengths)}</ul>` : ""}
+                  ${Array.isArray(fundamentalist.risks) && fundamentalist.risks.length ? `<div class="analysis-subhead">Risks</div><ul>${reasonsList(fundamentalist.risks)}</ul>` : ""}
+                  ${Array.isArray(fundamentalist.growth_opportunities) && fundamentalist.growth_opportunities.length ? `<div class="analysis-subhead">Growth opportunities</div><ul>${reasonsList(fundamentalist.growth_opportunities)}</ul>` : ""}
+                  <div class="analysis-subhead">Rule-based factors</div>
+                ` : "";
+
+                const newsExtra = newsdesk.llm_used ? `
+                  ${newsdesk.summary ? `<p class="analysis-summary">${linkifyRagIds(newsdesk.summary, sourceMap)}</p>` : ""}
+                  ${Array.isArray(newsdesk.positive_developments) && newsdesk.positive_developments.length ? `<div class="analysis-subhead">Positive developments</div><ul>${reasonsList(newsdesk.positive_developments)}</ul>` : ""}
+                  ${Array.isArray(newsdesk.negative_developments) && newsdesk.negative_developments.length ? `<div class="analysis-subhead">Negative developments</div><ul>${reasonsList(newsdesk.negative_developments)}</ul>` : ""}
+                  <div class="analysis-subhead">Rule-based factors</div>
+                ` : "";
+
+                const ragHtml = ragSources.length ? `
+                  <div class="analysis-card rag-sources-card">
+                    <div class="analysis-card-head">
+                      <strong>RAG evidence sources (${ragSources.length})</strong>
+                      <span class="mini-badge">Hybrid FAISS + BM25 + RRF</span>
+                    </div>
+                    ${ragSources.map(src => {
+                      const href = safeHttpUrl(src.source_url);
+                      const label = escapeHtml(src.document || src.source_url || "Research document");
+                      const link = href ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${label}</a>` : `<span>${label}</span>`;
+                      const tier = src.source_tier === 3
+                        ? `<span class="mini-badge official">Official · Tier 3</span>`
+                        : `<span class="mini-badge thirdparty">Third-party · Tier ${escapeHtml(src.source_tier ?? 1)}</span>`;
+                      const meta = [src.company, src.section, src.page ? `Page ${src.page}` : null, src.publication_date ? `Date: ${src.publication_date}` : null].filter(Boolean).map(escapeHtml).join(" · ");
+                      return `<div class="rag-source-item"><span class="cite-chip">${escapeHtml(src.source_id)}</span> ${link} ${tier}${meta ? `<div class="stock-name">${meta}</div>` : ""}</div>`;
+                    }).join("")}
+                  </div>` : "";
+
+                return `
+                  <tr>
+                    <td>
+                      <div class="stock-symbol">${escapeHtml(item.symbol)}</div>
+                      <div class="stock-name">${escapeHtml(item.name || item.symbol)}</div>
+                    </td>
+                    <td><span class="badge ${badgeClass}">${verdict}</span></td>
+                    <td><span class="confidence">${number(item.confidence, 0)}/10</span></td>
+                    <td>
+                      <div class="rationale">${linkifyRagIds(item.rationale || "Data unavailable", sourceMap)}</div>
+                      <div class="stock-name">Catalyst: ${escapeHtml(item.key_catalyst || "Data unavailable")}</div>
+                    </td>
+                    <td class="price">${money(price.live)}</td>
+                    <td class="${changeClass}">${change == null ? "N/A" : `${number(change, 2)}%`}</td>
+                  </tr>
+                  <tr>
+                    <td colspan="6">
+                      <details class="analysis-details">
+                        <summary>View agent analysis for ${escapeHtml(item.symbol)}</summary>
+                        <div class="analysis-grid">
+                          <div class="analysis-card">
+                            <div class="analysis-card-head"><strong>Bull case · ${scoreText(bull.score)}</strong><span class="mini-badge">${escapeHtml(debateSource)}</span></div>
+                            <ul>${reasonsList(bull.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head"><strong>Bear case · ${scoreText(bear.score)}</strong><span class="mini-badge">${escapeHtml(debateSource)}</span></div>
+                            <ul>${reasonsList(bear.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head"><strong>Technician · ${scoreText(technician.score)}</strong><span class="mini-badge thirdparty">Rule-based</span></div>
+                            <ul>${reasonsList(technician.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head"><strong>Fundamentalist · ${scoreText(fundamentalist.score)}</strong><span class="mini-badge ${fundamentalist.llm_used ? "" : "thirdparty"}">${fundamentalist.llm_used ? "Rule-based + LLM" : "Rule-based"}</span></div>
+                            ${fundExtra}
+                            <ul>${reasonsList(fundamentalist.reasons)}</ul>
+                          </div>
+                          <div class="analysis-card">
+                            <div class="analysis-card-head"><strong>Newsdesk · ${scoreText(newsdesk.score)}</strong><span class="mini-badge ${newsdesk.llm_used ? "" : "thirdparty"}">${newsdesk.llm_used ? "Rule-based + LLM" : "Rule-based"}</span></div>
+                            ${newsExtra}
+                            <ul>${reasonsList(newsdesk.reasons)}</ul>
+                          </div>
+                          ${ragHtml}
+                        </div>
+                      </details>
+                    </td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderRuns() {
+      const q = $("searchInput").value.trim().toLowerCase();
+      const mode = $("modeFilter").value;
+      const status = $("statusFilter").value;
+
+      const filtered = allRuns.filter(run => {
+        if (mode && String(run.mode || "").toLowerCase() !== mode) return false;
+        if (status && String(run.status || "").toLowerCase() !== status) return false;
+        if (q) {
+          const hay = `#${run.id} ${run.mode || ""} ${run.engine || ""} ${run.status || ""} ${run.started_at || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const container = $("historyContent");
+      if (!filtered.length) {
+        container.innerHTML = `<div class="empty-state"><strong>No matching runs found</strong>Try clearing the filters or starting a new analysis from the dashboard.</div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>RUN</th>
+                <th>STARTED (IST)</th>
+                <th>FINISHED (IST)</th>
+                <th>MODE</th>
+                <th>STATUS</th>
+                <th>ENGINE</th>
+                <th>STOCKS</th>
+                <th>BUY</th>
+                <th>ACTION</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map(run => {
+                const st = String(run.status || "unknown").toLowerCase();
+                const stClass = st === "completed" ? "badge-completed"
+                  : st === "error" ? "badge-error"
+                  : (st === "running" || st === "queued") ? "badge-running"
+                  : "badge-interrupted";
+                return `
+                  <tr>
+                    <td><strong>#${number(run.id, 0)}</strong></td>
+                    <td>${escapeHtml(run.started_at || "—")}</td>
+                    <td>${escapeHtml(run.finished_at || "—")}</td>
+                    <td>${escapeHtml(String(run.mode || "demo").toUpperCase())}</td>
+                    <td><span class="badge ${stClass}">${escapeHtml(st.toUpperCase())}</span></td>
+                    <td>${escapeHtml(run.engine || "—")}</td>
+                    <td>${number(run.verdict_count, 0)}</td>
+                    <td>${number(run.buy_count, 0)}</td>
+                    <td><button type="button" class="secondary-button view-btn" data-run-id="${escapeHtml(run.id)}">View details</button></td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+
+      container.querySelectorAll(".view-btn").forEach(btn => {
+        btn.addEventListener("click", () => loadRunDetail(btn.dataset.runId));
+      });
+    }
+
+    async function loadRunDetail(runId) {
+      const box = $("historyDetail");
+      box.hidden = false;
+      box.innerHTML = `<div class="stock-name">Loading Run #${escapeHtml(runId)}…</div>`;
+      try {
+        const res = await fetch(`/history/${encodeURIComponent(runId)}`, { cache: "no-store" });
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.error || "Failed to load run details.");
+        const run = payload.run || {};
+        box.innerHTML = `
+          <div class="history-detail-header">
+            <div>
+              <strong>Run #${escapeHtml(run.id)} · ${escapeHtml(String(run.mode || "").toUpperCase())} · ${escapeHtml(String(run.status || "").toUpperCase())}</strong>
+              <div class="stock-name">Started: ${escapeHtml(run.started_at || "—")} · Finished: ${escapeHtml(run.finished_at || "—")} · Engine: ${escapeHtml(run.engine || "—")}</div>
+            </div>
+            <button type="button" class="secondary-button" id="closeDetailBtn">Close</button>
+          </div>
+          ${buildVerdictTable(payload.verdicts || [])}`;
+        $("closeDetailBtn").addEventListener("click", () => {
+          box.hidden = true;
+          box.innerHTML = "";
+        });
+        box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (err) {
+        box.innerHTML = `<div class="alert error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function loadAllHistory() {
+      try {
+        const res = await fetch("/history?limit=200", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        allRuns = payload.history || [];
+        const total = typeof payload.total_count === "number" ? payload.total_count : allRuns.length;
+        $("historyCountNote").textContent = `Showing ${allRuns.length} of ${total} recorded run${total === 1 ? "" : "s"}`;
+        renderRuns();
+      } catch (err) {
+        $("historyContent").innerHTML = `<div class="empty-state">Unable to load history: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    $("searchInput").addEventListener("input", renderRuns);
+    $("modeFilter").addEventListener("change", renderRuns);
+    $("statusFilter").addEventListener("change", renderRuns);
+    $("refreshBtn").addEventListener("click", loadAllHistory);
+
+    loadAllHistory();
+  </script>
+</body>
+</html>

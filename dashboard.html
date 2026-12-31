@@ -965,12 +965,15 @@
     <section class="section" id="historySection">
       <div class="section-heading">
         <h2>Research history</h2>
-        <span class="section-note">Persisted SQLite runs</span>
+        <span class="section-note" id="historySummaryNote">Recent 5 runs</span>
       </div>
       <div class="history-panel">
         <div class="history-toolbar">
-          <strong>Past research runs</strong>
-          <button id="refreshHistoryButton" class="secondary-button" type="button">↻ Refresh history</button>
+          <strong>Recent 5 research runs</strong>
+          <div class="badge-row">
+            <button id="refreshHistoryButton" class="secondary-button" type="button">↻ Refresh</button>
+            <a href="/history/all" class="secondary-button" id="viewAllHistoryLink" style="text-decoration:none;">View all history →</a>
+          </div>
         </div>
         <div id="historyContent">
           <div class="empty-state">
@@ -985,14 +988,14 @@
     <section class="chat-section" id="chatSection">
       <div class="section-heading">
         <h2>AI Research Assistant</h2>
-        <span class="section-note">Dynamic RAG · Hybrid FAISS + BM25 + RRF</span>
+        <span class="section-note">Any Company · Live Tavily Web Search · Hybrid RAG</span>
       </div>
 
       <div class="chat-panel">
         <div class="chat-header">
           <div>
             <strong>TradeVista Research Assistant</strong>
-            <p>Ask questions about company performance, financials, risks and strategy.</p>
+            <p>Search any company or ticker to get live web-grounded answers with source citations.</p>
           </div>
           <div class="badge-row">
             <span class="chat-status" id="chatReadyBadge">● AI Assistant Ready</span>
@@ -1001,16 +1004,27 @@
         </div>
 
         <div class="chat-toolbar">
-          <label for="chatCompany">Select company</label>
-          <select id="chatCompany" aria-label="Select company">
-            <option value="">Loading universe…</option>
-          </select>
+          <label for="chatCompany">Company / Ticker</label>
+          <input
+            type="text"
+            id="chatCompany"
+            list="companySuggestions"
+            placeholder="Any company (e.g. Infosys, Tata Motors, NVIDIA)..."
+            autocomplete="off"
+            aria-label="Company name or ticker"
+            style="flex:1;min-width:190px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;outline-color:var(--primary);font:inherit;"
+          />
+          <datalist id="companySuggestions"></datalist>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;" title="Fetch fresh web sources via Tavily even if cached chunks exist">
+            <input type="checkbox" id="chatLiveToggle" />
+            Live web (Tavily)
+          </label>
         </div>
 
         <div class="chat-messages" id="chatMessages" aria-live="polite">
           <div class="chat-message assistant">
             <strong>TradeVista AI</strong>
-            <div class="chat-md"><p>Hello! I'm your AI research assistant. Select a company and ask me about its business, financial performance, risks or strategy. I'll retrieve relevant documents and provide verifiable source citations.</p></div>
+            <div class="chat-md"><p>Hello! Enter <strong>any company name or ticker</strong> above and ask about its business, latest financials, news, risks, or strategy. I will search live websites via Tavily and indexed documents to give you cited answers.</p></div>
           </div>
         </div>
 
@@ -1560,20 +1574,17 @@
     }
 
     function populateUniverseDropdown(symbols) {
-      const select = $("chatCompany");
-      const previous = select.value;
+      const list = $("companySuggestions");
+      if (!list) return;
       if (!Array.isArray(symbols) || !symbols.length) {
-        select.innerHTML = `<option value="">No symbols configured</option>`;
+        list.innerHTML = "";
         return;
       }
-      select.innerHTML = symbols.map(item => {
+      list.innerHTML = symbols.map(item => {
         const sym = typeof item === "string" ? item : item.symbol;
         const name = typeof item === "string" ? item : (item.name || item.symbol);
-        return `<option value="${escapeHtml(sym)}">${escapeHtml(name)} (${escapeHtml(sym)})</option>`;
+        return `<option value="${escapeHtml(name)}">${escapeHtml(sym)}</option>`;
       }).join("");
-      if (previous && [...select.options].some(opt => opt.value === previous)) {
-        select.value = previous;
-      }
     }
 
     async function loadConfig() {
@@ -1610,6 +1621,11 @@
           : "Web RAG: Cache only";
         ragBadge.className = "status-pill " + (config.tavily_configured ? "ok" : "warn");
 
+        const liveToggle = $("chatLiveToggle");
+        if (liveToggle) {
+          liveToggle.checked = Boolean(config.tavily_configured);
+        }
+
         if (Array.isArray(config.universe) && config.universe.length) {
           populateUniverseDropdown(config.universe);
         } else {
@@ -1626,11 +1642,19 @@
 
     async function loadHistory() {
       const container = $("historyContent");
+      const note = $("historySummaryNote");
       try {
-        const response = await fetch("/history", { cache: "no-store" });
+        const response = await fetch("/history?limit=5", { cache: "no-store" });
         if (!response.ok) throw new Error("History request failed");
         const payload = await response.json();
         const runs = payload.history || [];
+        const total = typeof payload.total_count === "number" ? payload.total_count : runs.length;
+
+        if (note) {
+          note.textContent = total > 0
+            ? `Showing recent ${runs.length} of ${total} run${total === 1 ? "" : "s"}`
+            : "No runs recorded yet";
+        }
 
         if (!runs.length) {
           container.innerHTML = `
@@ -1864,12 +1888,27 @@
         message.appendChild(citationBox);
       }
 
-      if (type === "assistant" && meta && meta.retrieval_mode) {
+      if (type === "assistant" && meta && (meta.retrieval_mode || meta.company || meta.sources_processed)) {
+        const parts = [];
+        if (meta.company) parts.push(`Company: ${meta.company}`);
+        if (meta.retrieval_mode) parts.push(`Mode: ${meta.retrieval_mode}`);
+        if (typeof meta.sources_processed === "number" && meta.sources_processed > 0) {
+          parts.push(`${meta.sources_processed} live source${meta.sources_processed === 1 ? "" : "s"} fetched`);
+        }
         const note = document.createElement("div");
         note.className = "stock-name";
         note.style.marginTop = "6px";
-        note.textContent = `Retrieval mode: ${meta.retrieval_mode}`;
+        note.textContent = parts.join(" · ");
         message.appendChild(note);
+      }
+
+      if (type === "assistant" && meta && Array.isArray(meta.errors) && meta.errors.length) {
+        const warn = document.createElement("div");
+        warn.className = "stock-name";
+        warn.style.marginTop = "4px";
+        warn.style.color = "var(--amber)";
+        warn.textContent = "Note: " + meta.errors[0];
+        message.appendChild(warn);
       }
 
       chatMessages.appendChild(message);
@@ -1878,20 +1917,24 @@
     }
 
     async function askResearchAssistant(question) {
-      const symbol = $("chatCompany").value;
+      const company = ($("chatCompany").value || "").trim();
+      const forceLive = Boolean($("chatLiveToggle") && $("chatLiveToggle").checked);
       if (!question.trim()) return;
-      if (!symbol) {
-        addChatMessage("Please wait for the stock universe to load and select a company.", "assistant");
+      if (!company) {
+        addChatMessage("Please enter a company name or ticker symbol first (e.g. Infosys, Tata Motors, NVIDIA).", "assistant");
+        $("chatCompany").focus();
         return;
       }
 
-      addChatMessage(question, "user");
+      addChatMessage(`${company}: ${question}`, "user");
       chatInput.value = "";
       chatSendButton.disabled = true;
-      chatSendButton.textContent = "Thinking…";
+      chatSendButton.textContent = "Searching…";
 
       const loadingMessage = addChatMessage(
-        "Searching company documents and preparing an evidence-based answer…",
+        forceLive
+          ? `Searching live websites via Tavily for ${company} and preparing a cited answer…`
+          : `Searching documents for ${company} and preparing an evidence-based answer…`,
         "assistant"
       );
       loadingMessage.classList.add("chat-loading");
@@ -1900,7 +1943,12 @@
         const response = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ symbol, question })
+          body: JSON.stringify({
+            symbol: company,
+            company: company,
+            question: question,
+            force_live: forceLive
+          })
         });
 
         const result = await response.json();
@@ -1910,19 +1958,26 @@
           throw new Error(result.error || "Unable to process your question.");
         }
 
+        const meta = {
+          company: result.company || company,
+          retrieval_mode: result.retrieval_mode,
+          sources_processed: result.sources_processed,
+          errors: result.errors || []
+        };
+
         if (result.insufficient_evidence) {
           addChatMessage(
-            result.answer || "I couldn't find sufficient supporting information in the available documents to answer this question reliably.",
+            result.answer || "I couldn't find sufficient supporting information in the available documents or live web sources to answer this question reliably.",
             "assistant",
             result.citations || [],
-            { retrieval_mode: result.retrieval_mode }
+            meta
           );
         } else {
           addChatMessage(
             result.answer || "No answer was generated.",
             "assistant",
             result.citations || [],
-            { retrieval_mode: result.retrieval_mode }
+            meta
           );
         }
       } catch (error) {

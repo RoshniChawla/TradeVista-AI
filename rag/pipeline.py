@@ -1,4 +1,5 @@
 
+from datetime import datetime, timezone
 from pathlib import Path
 import threading
 
@@ -62,7 +63,7 @@ class DynamicRAGPipeline:
             print("No dynamic index found. Starting with an empty index.")
 
     def _process_source(self, source, company):
-        """Fetch or reuse a cached source and ingest its content."""
+        """Fetch or reuse a cached source and ingest its content (falls back to Tavily snippet if fetch fails)."""
 
         url = source["url"]
 
@@ -75,17 +76,31 @@ class DynamicRAGPipeline:
             print("Cache hit.")
         else:
             print("Cache miss. Fetching source...")
-
-            document = self.fetcher.fetch(url)
-
-            self.cache.save(document)
+            try:
+                document = self.fetcher.fetch(url)
+                self.cache.save(document)
+            except Exception as fetch_err:
+                snippet = (source.get("snippet") or "").strip()
+                if len(snippet) >= 60:
+                    print(f"Fetch failed ({fetch_err}); falling back to Tavily snippet.")
+                    document = {
+                        "title": source.get("title") or url,
+                        "source_url": url,
+                        "content_type": "web_snippet",
+                        "fetched_at": datetime.now(timezone.utc).isoformat(),
+                        "publication_date": source.get("published_date"),
+                        "text": snippet,
+                        "pages": [],
+                    }
+                else:
+                    raise
 
         # Fallback to discovery published_date if fetcher didn't extract one.
         if not document.get("publication_date") and source.get("published_date"):
             document = dict(document)
             document["publication_date"] = source["published_date"]
 
-        # Convert HTML/PDF into standardized chunks.
+        # Convert HTML/PDF/snippet into standardized chunks.
         chunks = ingest_fetched_document(
             document=document,
             symbol=company["symbol"],
@@ -142,13 +157,17 @@ class DynamicRAGPipeline:
         try:
             sources = self.discovery.discover(
                 symbol=symbol,
-                question=question
+                question=question,
+                company=company,
             )
         except Exception as error:
             errors.append(f"Source discovery failed: {error}")
             return processed, errors
 
-        for source in sources[:self.max_sources]:
+        # Try top-ranked candidates until max_sources succeed (up to 2x attempts).
+        for source in sources[:self.max_sources * 2]:
+            if processed >= self.max_sources:
+                break
             try:
                 self._process_source(source, company)
                 processed += 1
@@ -170,10 +189,9 @@ class DynamicRAGPipeline:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question cannot be empty.")
 
-        symbol = self._normalize_symbol(symbol)
         question = question.strip()
-
-        company = self.discovery.get_company(symbol)
+        company = self.discovery.resolve_company(symbol)
+        resolved_symbol = company["symbol"]
 
         # First, retrieve existing indexed evidence.
         cached_results = []
@@ -183,7 +201,7 @@ class DynamicRAGPipeline:
                 cached_results = self.retriever.search(
                     query=question,
                     top_k=top_k,
-                    symbol=symbol,
+                    symbol=resolved_symbol,
                     candidate_k=150
                 )
 
@@ -196,7 +214,7 @@ class DynamicRAGPipeline:
         # Discover more sources when evidence is insufficient
         # or the question explicitly requires fresh information.
         if len(cached_results) < top_k or needs_fresh:
-            processed, errors = self._discover_and_index(symbol, company, question)
+            processed, errors = self._discover_and_index(resolved_symbol, company, question)
             if processed > 0:
                 retrieval_mode = "cache_and_discovery"
                 with self._lock:
@@ -204,7 +222,7 @@ class DynamicRAGPipeline:
                         results = self.retriever.search(
                             query=question,
                             top_k=top_k,
-                            symbol=symbol,
+                            symbol=resolved_symbol,
                             candidate_k=150
                         )
                     else:
@@ -215,7 +233,7 @@ class DynamicRAGPipeline:
             results = cached_results
 
         return {
-            "symbol": symbol,
+            "symbol": resolved_symbol,
             "company": company["name"],
             "question": question,
             "chunks": results,
@@ -225,17 +243,17 @@ class DynamicRAGPipeline:
             "insufficient_evidence": len(results) == 0
         }
 
-    def ask(self, symbol, question, top_k=5):
-        """Cache-first dynamic RAG workflow (avoids redundant double retrieval)."""
+    def ask(self, symbol, question, top_k=5, force_live=False):
+        """Cache-first dynamic RAG workflow with optional forced live Tavily web discovery."""
 
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question cannot be empty.")
 
-        symbol = self._normalize_symbol(symbol)
         question = question.strip()
-        company = self.discovery.get_company(symbol)
+        company = self.discovery.resolve_company(symbol)
+        resolved_symbol = company["symbol"]
 
-        print(f"\nCompany: {company['name']}")
+        print(f"\nCompany: {company['name']} ({resolved_symbol})")
         print(f"Question: {question}")
 
         # 1. Search existing indexed evidence first.
@@ -246,35 +264,37 @@ class DynamicRAGPipeline:
                 cached_results = self.retriever.search(
                     query=question,
                     top_k=top_k,
-                    symbol=symbol,
+                    symbol=resolved_symbol,
                     candidate_k=150
                 )
 
         print(f"\nCached relevant chunks found: {len(cached_results)}")
 
-        # 2. Reuse cached evidence when sufficient (passing chunks directly to generator).
-        needs_fresh_discovery = self._needs_fresh_discovery(question)
+        # 2. Reuse cached evidence when sufficient and live refresh isn't required.
+        needs_fresh_discovery = force_live or self._needs_fresh_discovery(question)
 
         if len(cached_results) >= top_k and not needs_fresh_discovery:
             print("Using existing indexed evidence.")
 
             result = self.generator.ask(
                 question=question,
-                symbol=symbol,
+                symbol=resolved_symbol,
                 top_k=top_k,
                 retrieved_chunks=cached_results
             )
 
+            result["symbol"] = resolved_symbol
+            result["company"] = company["name"]
             result["retrieval_mode"] = "cache"
             result["sources_processed"] = 0
             result["errors"] = []
 
             return result
 
-        # 3. Discover additional sources if Tavily is configured.
-        print("\nDiscovering additional sources...")
+        # 3. Discover live sources via Tavily when configured.
+        print("\nDiscovering live sources...")
 
-        processed, errors = self._discover_and_index(symbol, company, question)
+        processed, errors = self._discover_and_index(resolved_symbol, company, question)
 
         # 4. Re-search only if new sources were added; otherwise reuse cached_results.
         if processed > 0:
@@ -283,12 +303,12 @@ class DynamicRAGPipeline:
                     final_chunks = self.retriever.search(
                         query=question,
                         top_k=top_k,
-                        symbol=symbol,
+                        symbol=resolved_symbol,
                         candidate_k=150
                     )
                 else:
                     final_chunks = []
-            retrieval_mode = "cache_and_discovery"
+            retrieval_mode = "live_web_and_cache" if cached_results else "live_web"
         else:
             final_chunks = cached_results
             retrieval_mode = "cache" if cached_results else "web_discovery"
@@ -296,7 +316,16 @@ class DynamicRAGPipeline:
         # 5. Generate grounded answer.
         if not final_chunks:
             return {
-                "answer": "No usable document evidence was found.",
+                "symbol": resolved_symbol,
+                "company": company["name"],
+                "answer": (
+                    f"No usable web or cached evidence was found for {company['name']}. "
+                    + (
+                        "Configure TAVILY_API_KEY in .env to enable live website search."
+                        if not self.discovery.is_configured()
+                        else "Try rephrasing your question or checking the company name."
+                    )
+                ),
                 "citations": [],
                 "insufficient_evidence": True,
                 "retrieval_mode": retrieval_mode,
@@ -306,11 +335,13 @@ class DynamicRAGPipeline:
 
         result = self.generator.ask(
             question=question,
-            symbol=symbol,
+            symbol=resolved_symbol,
             top_k=top_k,
             retrieved_chunks=final_chunks
         )
 
+        result["symbol"] = resolved_symbol
+        result["company"] = company["name"]
         result["retrieval_mode"] = retrieval_mode
         result["sources_processed"] = processed
         result["errors"] = errors

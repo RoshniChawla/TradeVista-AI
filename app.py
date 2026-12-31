@@ -1231,10 +1231,17 @@ def api_universe():
 
 @app.get("/history")
 def research_history():
-    """Return the latest 50 research runs."""
+    """Return recent research runs (supports ?limit=, default 50, max 200) and total_count."""
+    raw_limit = request.args.get("limit", "50")
+    try:
+        limit = max(1, min(200, int(raw_limit)))
+    except (TypeError, ValueError):
+        limit = 50
 
     with get_db_connection() as conn:
         conn.row_factory = sqlite3.Row
+
+        total_count = conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
 
         rows = conn.execute("""
             SELECT
@@ -1252,15 +1259,21 @@ def research_history():
             LEFT JOIN verdicts v ON v.run_id = r.id
             GROUP BY r.id
             ORDER BY r.id DESC
-            LIMIT 50
-        """).fetchall()
+            LIMIT ?
+        """, (limit,)).fetchall()
 
         history = [dict(row) for row in rows]
 
     for run in history:
         run["buy_count"] = run["buy_count"] or 0
 
-    return jsonify({"history": history})
+    return jsonify({"history": history, "total_count": total_count})
+
+
+@app.get("/history/all")
+def history_page():
+    """Render the dedicated full research history page."""
+    return render_template("history.html")
 
 
 @app.get("/history/<int:run_id>")
@@ -1470,18 +1483,17 @@ def chat():
 
     body = request.get_json(silent=True) or {}
 
-    symbol = body.get("symbol")
+    raw_company = body.get("company") or body.get("symbol")
     question = body.get("question")
+    force_live = bool(body.get("force_live", False))
 
-    if not isinstance(symbol, str) or not symbol.strip():
-        return jsonify({"error": "A valid company symbol is required."}), 400
+    if not isinstance(raw_company, str) or not raw_company.strip():
+        return jsonify({"error": "Please enter a company name or symbol."}), 400
 
     if not isinstance(question, str) or not question.strip():
         return jsonify({"error": "Please enter a question."}), 400
 
-    symbol = normalize_symbol(symbol)
-    if not symbol:
-        return jsonify({"error": "A valid company symbol is required."}), 400
+    company_query = raw_company.strip()
     question = question.strip()
 
     try:
@@ -1491,17 +1503,20 @@ def chat():
                     rag_pipeline = DynamicRAGPipeline()
 
         result = rag_pipeline.ask(
-            symbol=symbol,
+            symbol=company_query,
             question=question,
-            top_k=5
+            top_k=5,
+            force_live=force_live,
         )
 
         return jsonify({
             "ok": True,
-            "symbol": symbol,
+            "symbol": result.get("symbol", normalize_symbol(company_query)),
+            "company": result.get("company", company_query),
             "answer": result.get("answer", ""),
             "citations": result.get("citations", []),
             "retrieval_mode": result.get("retrieval_mode"),
+            "sources_processed": result.get("sources_processed", 0),
             "errors": result.get("errors", []),
             "insufficient_evidence": result.get(
                 "insufficient_evidence", False
