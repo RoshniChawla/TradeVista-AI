@@ -112,6 +112,81 @@ class DynamicRAGPipeline:
                 for term in freshness_terms
             )
 
+
+
+    def retrieve_evidence(self, symbol, question, top_k=10):
+        """Retrieve a shared evidence bundle for multi-agent analysis."""
+
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("Question cannot be empty.")
+
+        symbol = symbol.strip().upper()
+        question = question.strip()
+
+        company = self.discovery.get_company(symbol)
+
+        # First, retrieve existing indexed evidence.
+        cached_results = []
+
+        if self.retriever.index is not None:
+            cached_results = self.retriever.search(
+                query=question,
+                top_k=top_k,
+                symbol=symbol,
+                candidate_k=150
+            )
+
+        needs_fresh = self._needs_fresh_discovery(question)
+
+        processed = 0
+        errors = []
+        retrieval_mode = "cache"
+
+        # Discover more sources when evidence is insufficient
+        # or the question explicitly requires fresh information.
+        if len(cached_results) < top_k or needs_fresh:
+
+            retrieval_mode = "cache_and_discovery"
+
+            sources = self.discovery.discover(
+                symbol=symbol,
+                question=question
+            )
+
+            for source in sources[:self.max_sources]:
+                try:
+                    self._process_source(source, company)
+                    processed += 1
+                except Exception as error:
+                    errors.append(
+                        f"Could not process {source.get('url', '')}: {error}"
+                    )
+
+            if self.retriever.index is not None:
+                self.retriever.save_index(DYNAMIC_INDEX_NAME)
+
+        # Retrieve the final shared evidence bundle.
+        results = []
+
+        if self.retriever.index is not None:
+            results = self.retriever.search(
+                query=question,
+                top_k=top_k,
+                symbol=symbol,
+                candidate_k=150
+            )
+
+        return {
+            "symbol": symbol,
+            "company": company["name"],
+            "question": question,
+            "chunks": results,
+            "retrieval_mode": retrieval_mode,
+            "sources_processed": processed,
+            "errors": errors,
+            "insufficient_evidence": len(results) == 0
+        }
+
     
     def ask(self, symbol, question, top_k=5):
         """Cache-first dynamic RAG workflow."""

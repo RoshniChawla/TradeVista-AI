@@ -464,6 +464,7 @@ class HybridRetriever:
 
 
         
+        
         def final_score(idx):
             document = self.documents[idx]
             metadata = document.get("metadata", {})
@@ -481,7 +482,19 @@ class HybridRetriever:
                     metadata.get("publication_date")
                 )
 
+            # Source credibility adjustment.
+            source_tier = metadata.get("source_tier", 1)
+
+            source_bonus = {
+                3: 0.004,
+                1: 0.0,
+                0: -0.01
+            }
+
+            score += source_bonus.get(source_tier, -0.01)
+
             return score
+
 
 
         section_matches.sort(
@@ -507,6 +520,11 @@ class HybridRetriever:
 
             document = self.documents[idx]
             metadata = document.get("metadata", {})
+            
+            source_tier = metadata.get("source_tier", 1)
+
+            if source_tier == 0:
+                continue
 
             if symbol:
                 if metadata.get("symbol", "").upper() != symbol.upper():

@@ -132,6 +132,9 @@ def ingest_fetched_document(
     """
 
     symbol = symbol.strip().upper()
+    
+    if source_tier not in (0, 1, 3):
+        raise ValueError(f"Invalid source tier: {source_tier}")
 
     if not symbol:
         raise ValueError("Stock symbol cannot be empty.")

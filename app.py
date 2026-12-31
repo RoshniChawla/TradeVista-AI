@@ -516,6 +516,8 @@ def set_phase(phase):
 
 
 def run_agents(mode, run_id):
+    global rag_pipeline
+    print(">>> RUN_AGENTS FUNCTION STARTED <<<", flush=True)
     if not run_lock.acquire(blocking=False):
         return
 
@@ -636,23 +638,89 @@ def run_agents(mode, run_id):
                 update_agent(agent_id, "working", message=message)
                 time.sleep(delay)
                 update_agent(agent_id, "done", message="Stage complete")
-
+ 
             # Generate the rule-based baseline.
             rule_based_analysis = evaluate(evidence)
 
+            # Retrieve shared RAG evidence for this stock.
+            global rag_pipeline
+            rag_evidence = None
+
+            symbol = evidence.get("symbol", "").strip().upper()
+
+            try:
+                if rag_pipeline is None:
+                    with rag_pipeline_lock:
+                        if rag_pipeline is None:
+                            rag_pipeline = DynamicRAGPipeline()
+
+                rag_evidence = rag_pipeline.retrieve_evidence(
+                    symbol=symbol,
+                    question=(
+                        "Analyze the company's business fundamentals, "
+                        "financial performance, growth opportunities, "
+                        "major business risks and recent developments."
+                    ),
+                    top_k=10
+                )
+
+                app.logger.info(
+                    "RAG retrieval completed for %s: %s chunks, mode=%s",
+                    symbol,
+                    len(rag_evidence.get("chunks", [])),
+                    rag_evidence.get("retrieval_mode")
+                )
+                
+                app.logger.info(
+    "RAG sources for %s: %s",
+    symbol,
+    [
+        chunk.get("metadata", {}).get("source_url")
+        for chunk in rag_evidence.get("chunks", [])
+    ]
+)
+
+            except Exception:
+                app.logger.exception(
+                    "RAG retrieval failed for %s. Continuing without RAG.",
+                    symbol
+                )
+
+            # Run the three independent LLM agents.
+
+
             # Run the three independent LLM agents.
             for agent_id, message in [
+                ("fundamentalist", "Running Fundamentalist analysis"),
+                ("newsdesk", "Running Newsdesk analysis"),
                 ("bull", "Running Bull analysis"),
                 ("bear", "Running Bear analysis"),
                 ("judge", "Running Judge analysis"),
             ]:
                 update_agent(agent_id, "working", message=message)
 
-            llm_analysis = analyze_debate(evidence, rule_based_analysis)
+            
+            
+            llm_analysis = analyze_debate(
+    evidence,
+    rule_based_analysis,
+    rag_evidence=rag_evidence
+)
 
             if llm_analysis is not None:
                 analysis = llm_analysis
                 llm_success_count += 1
+                
+                update_agent(
+                            "fundamentalist",
+                            "done",
+                            message="LLM Fundamentalist analysis completed"
+                        )
+                update_agent(
+        "newsdesk",
+        "done",
+        message="LLM Newsdesk analysis completed"
+    )
 
                 update_agent("bull", "done", message="LLM Bull analysis completed")
                 update_agent("bear", "done", message="LLM Bear analysis completed")
@@ -730,6 +798,7 @@ def run_agents(mode, run_id):
             # Save the complete stock analysis in SQLite.
         history_data = {
             "evidence": evidence,
+            "rag_evidence": rag_evidence,
             "price": result.get("price", {}),
             "scores": result.get("scores", {}),
             "bull_score": result.get("bull_score"),
@@ -834,20 +903,25 @@ def run_agents(mode, run_id):
             "Avg RVOL": avg_rvol if avg_rvol is not None else "N/A",
         }, "Technical evidence processed")
 
-        # Complete Fundamentalist.
+                # Complete Fundamentalist.
         update_agent("fundamentalist", "done", {
-            "Covered": len(results),
-            "Avg upside": (
-                f"{avg_upside:.2f}%"
-                if avg_upside is not None else "N/A"
-            ),
-        }, "Available analyst evidence processed")
+            "Analyzed": len(results),
+            "LLM runs": llm_success_count,
+            "Fallbacks": fallback_count,
+        }, (
+            f"LLM completed for {llm_success_count} stocks; "
+            f"rule-based fallback for {fallback_count}"
+        ))
 
         # Complete Newsdesk.
         update_agent("newsdesk", "done", {
-            "Headlines": headlines,
-            "Net tone": net_tone,
-        }, "Available news evidence summarized")
+            "Analyzed": len(results),
+            "LLM runs": llm_success_count,
+            "Fallbacks": fallback_count,
+        }, (
+            f"LLM completed for {llm_success_count} stocks; "
+            f"rule-based fallback for {fallback_count}"
+        ))
 
         # Final Bull statistics.
         update_agent("bull", "done", {
@@ -968,6 +1042,7 @@ def index():
 
 @app.post("/start")
 def start():
+    print(">>> START ROUTE HIT <<<", flush=True)
     body = request.get_json(silent=True) or {}
     mode = body.get("mode", "demo")
 
@@ -999,6 +1074,7 @@ def start():
         target=run_agents, args=(mode, run_id), daemon=True
     )
     thread.start()
+    print(">>> BACKGROUND THREAD LAUNCHED <<<", flush=True)
     return jsonify({"ok": True, "run_id": run_id, "mode": mode}), 202
 
 
@@ -1206,6 +1282,7 @@ def telegram_daily_summary():
 @app.post("/api/chat")
 def chat():
     global rag_pipeline
+    
 
     body = request.get_json(silent=True) or {}
 

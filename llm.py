@@ -207,8 +207,163 @@ def _call_gemini(prompt):
 
 
 
-def _build_bull_prompt(evidence, baseline):
+
+def _format_rag_evidence(rag_evidence, max_chunks=8):
+    """Format shared RAG evidence for the debate agents."""
+
+    if not isinstance(rag_evidence, dict):
+        return "No additional RAG evidence available."
+
+    chunks = rag_evidence.get("chunks", [])
+
+    if not isinstance(chunks, list) or not chunks:
+        return "No relevant RAG evidence found."
+
+    formatted = []
+
+    for chunk in chunks:
+
+        if not isinstance(chunk, dict):
+            continue
+
+        metadata = chunk.get("metadata", {})
+
+        if not isinstance(metadata, dict):
+            metadata = {}
+
+        # Exclude untrusted sources.
+        tier = metadata.get("source_tier", 1)
+
+        if tier == 0:
+            continue
+
+        credibility = {
+            3: "Official company/regulatory source",
+            1: "Third-party source"
+        }.get(tier, "Unclassified source")
+
+        text = chunk.get("text", "")
+
+        if not isinstance(text, str) or not text.strip():
+            continue
+
+        formatted.append({
+            "source_id": f"R{len(formatted) + 1}",
+            "company": metadata.get("company"),
+            "symbol": metadata.get("symbol"),
+            "document": metadata.get("document_name"),
+            "section": metadata.get("section"),
+            "publication_date": metadata.get("publication_date"),
+            "source_url": metadata.get("source_url"),
+            "source_tier": tier,
+            "source_credibility": credibility,
+            "page": metadata.get("page"),
+            "evidence": text[:2500]
+        })
+
+        if len(formatted) >= max_chunks:
+            break
+
+    if not formatted:
+        return "No usable RAG evidence found."
+
+    return json.dumps(
+        formatted,
+        ensure_ascii=False,
+        allow_nan=False,
+        indent=2
+    )
+
+
+def _build_fundamentalist_prompt(evidence, rag_context):
+    """Build the Fundamentalist agent prompt."""
+
+    return f"""
+You are the FUNDAMENTALIST agent in a stock research platform.
+
+Analyze the company's underlying business and financial fundamentals.
+
+Focus on:
+- Revenue and profit performance.
+- Financial position and debt-related risks.
+- Business segments and their performance.
+- Growth opportunities and business strategy.
+- Management commentary and company outlook.
+
+Use the supplied stock data and RAG research evidence.
+Prioritize official company reports and regulatory filings.
+Clearly distinguish reported facts from third-party opinions.
+Do not invent financial figures or assume missing data is positive.
+
+STOCK EVIDENCE:
+{json.dumps(evidence, ensure_ascii=False, allow_nan=False)}
+
+RAG RESEARCH EVIDENCE:
+{rag_context}
+
+Return JSON only:
+{{
+    "summary": "Concise fundamental analysis.",
+    "strengths": ["Evidence-supported strength [R1]"],
+    "risks": ["Evidence-supported risk [R2]"],
+    "growth_opportunities": ["Evidence-supported opportunity [R3]"],
+    "data_gaps": ["Important unavailable information"]
+}}
+
+Rules:
+- Use only supplied evidence.
+- Cite RAG sources using IDs such as [R1].
+- Do not present third-party opinions as official company facts.
+- Explicitly mention when information is unavailable.
+"""
+
+
+def _build_newsdesk_prompt(evidence, rag_context):
+    """Build the Newsdesk agent prompt."""
+
+    return f"""
+You are the NEWSDESK agent in a stock research platform.
+
+Analyze recent company developments and news that may affect the stock.
+
+Focus on:
+- Recent company announcements and filings.
+- Business developments and strategic decisions.
+- Regulatory developments.
+- Positive and negative developments.
+- Potential impact on the company's business and stock outlook.
+
+Use the supplied stock news and RAG research evidence.
+Prioritize official company announcements and exchange filings.
+Do not treat old information as recent.
+Do not invent events or assume an announcement has a positive impact.
+
+STOCK EVIDENCE:
+{json.dumps(evidence, ensure_ascii=False, allow_nan=False)}
+
+RAG RESEARCH EVIDENCE:
+{rag_context}
+
+Return JSON only:
+{{
+    "summary": "Concise news analysis.",
+    "positive_developments": ["Evidence-supported development [R1]"],
+    "negative_developments": ["Evidence-supported development [R2]"],
+    "potential_impact": "Brief explanation of possible business impact.",
+    "data_gaps": ["Important unavailable information"]
+}}
+
+Rules:
+- Use only supplied evidence.
+- Cite RAG sources using IDs such as [R1].
+- Clearly distinguish confirmed announcements from third-party reporting.
+- If recent news is unavailable, explicitly say so.
+"""
+
+
+def _build_bull_prompt(evidence, baseline, rag_context="No additional RAG evidence available."):
     """Create an independent prompt for the Bull agent."""
+
     return f"""
 You are the BULL agent in a stock research debate.
 
@@ -219,7 +374,7 @@ Analyze:
 - Positive price trends and technical indicators.
 - Analyst consensus and target-price upside.
 - Positive company news and potential catalysts.
-- Strengths in the available evidence.
+- Business strengths, growth opportunities and financial performance.
 
 Do not ignore risks, but focus on the positive case.
 Do not invent facts or assume missing data is positive.
@@ -230,10 +385,21 @@ STOCK EVIDENCE:
 RULE-BASED BASELINE:
 {json.dumps(baseline, ensure_ascii=False, allow_nan=False)}
 
+ADDITIONAL RAG RESEARCH EVIDENCE:
+{rag_context}
+
+Rules for RAG evidence:
+- Use only relevant evidence.
+- Cite supporting sources using their IDs, such as [R1].
+- Do not treat third-party opinions as verified company facts.
+- Give greater weight to official company filings and reports.
+- Do not assume missing or outdated information is current.
+- If evidence is insufficient, explicitly acknowledge it.
+
 Return JSON only:
 {{
     "score": 0,
-    "reasons": ["reason 1", "reason 2"]
+    "reasons": ["reason 1 [R1]", "reason 2 [R2]"]
 }}
 
 Rules:
@@ -244,8 +410,11 @@ Rules:
 """
 
 
-def _build_bear_prompt(evidence, baseline):
+
+
+def _build_bear_prompt(evidence, baseline, rag_context="No additional RAG evidence available."):
     """Create an independent prompt for the Bear agent."""
+
     return f"""
 You are the BEAR agent in a stock research debate.
 
@@ -256,7 +425,7 @@ Analyze:
 - Negative price movements and technical indicators.
 - Negative analyst outlook or downside to target prices.
 - Negative company news and possible risks.
-- Weaknesses and gaps in the available evidence.
+- Financial weaknesses, business challenges and vulnerabilities.
 
 Do not ignore positive evidence, but focus on the risk case.
 Do not invent facts or assume missing data is negative.
@@ -267,10 +436,21 @@ STOCK EVIDENCE:
 RULE-BASED BASELINE:
 {json.dumps(baseline, ensure_ascii=False, allow_nan=False)}
 
+ADDITIONAL RAG RESEARCH EVIDENCE:
+{rag_context}
+
+Rules for RAG evidence:
+- Use only relevant evidence.
+- Cite supporting sources using their IDs, such as [R1].
+- Distinguish official disclosures from third-party opinions.
+- Do not present outdated information as current.
+- Do not interpret missing evidence as proof of a risk.
+- If negative evidence is insufficient, acknowledge it.
+
 Return JSON only:
 {{
     "score": 0,
-    "reasons": ["reason 1", "reason 2"]
+    "reasons": ["reason 1 [R1]", "reason 2 [R2]"]
 }}
 
 Rules:
@@ -281,8 +461,16 @@ Rules:
 """
 
 
-def _build_judge_prompt(evidence, bull_analysis, bear_analysis, baseline):
+
+def _build_judge_prompt(
+    evidence,
+    bull_analysis,
+    bear_analysis,
+    baseline,
+    rag_context="No additional RAG evidence available."
+):
     """Create a prompt for the Judge to evaluate both arguments."""
+
     return f"""
 You are the JUDGE agent in a stock research debate.
 
@@ -301,6 +489,18 @@ BEAR ARGUMENT:
 RULE-BASED BASELINE:
 {json.dumps(baseline, ensure_ascii=False, allow_nan=False)}
 
+ADDITIONAL RAG RESEARCH EVIDENCE:
+{rag_context}
+
+Your evaluation must:
+- Verify Bull and Bear claims against the supplied evidence.
+- Check whether cited source IDs actually support the claims.
+- Give more weight to official company filings and disclosures.
+- Consider source dates and distinguish historical from current information.
+- Identify unsupported claims and conflicting evidence.
+- Avoid treating missing information as positive or negative evidence.
+- Prefer WATCH when important evidence is unavailable or inconclusive.
+
 Return JSON only:
 {{
     "verdict": "WATCH",
@@ -315,15 +515,13 @@ Rules:
 - BUY requires convincing positive evidence and acceptable risks.
 - AVOID requires material negative evidence.
 - WATCH means evidence is mixed or insufficient.
-- Prefer WATCH when important information is unavailable.
 - Keep rationale to two short sentences.
 - Never invent facts or financial information.
 """
 
 
 
-
-def analyze_debate(evidence, rule_based_analysis):
+def analyze_debate(evidence, rule_based_analysis, rag_evidence=None):
     """
     Run independent Bull and Bear agents, followed by the Judge.
 
@@ -348,12 +546,50 @@ def analyze_debate(evidence, rule_based_analysis):
             "news": evidence.get("news", {}),
             "data_gaps": evidence.get("data_gaps", []),
         }
+        
+                # Format shared RAG evidence for all debate agents.
+        rag_context = _format_rag_evidence(rag_evidence)
+        
+        
+        # 1. Fundamentalist analyzes company fundamentals.
+        fundamentalist_prompt = _build_fundamentalist_prompt(
+            safe_evidence,
+            rag_context
+        )
+
+        if provider == "anthropic":
+            fundamentalist_result = _call_anthropic(fundamentalist_prompt)
+        elif provider == "openai":
+            fundamentalist_result = _call_openai(fundamentalist_prompt)
+        else:
+            fundamentalist_result = _call_gemini(fundamentalist_prompt)
+
+        if not isinstance(fundamentalist_result, dict):
+            raise ValueError("Invalid Fundamentalist response.")
+
+        # 2. Newsdesk analyzes company developments.
+        newsdesk_prompt = _build_newsdesk_prompt(
+            safe_evidence,
+            rag_context
+        )
+
+        if provider == "anthropic":
+            newsdesk_result = _call_anthropic(newsdesk_prompt)
+        elif provider == "openai":
+            newsdesk_result = _call_openai(newsdesk_prompt)
+        else:
+            newsdesk_result = _call_gemini(newsdesk_prompt)
+
+        if not isinstance(newsdesk_result, dict):
+            raise ValueError("Invalid Newsdesk response.")
+
 
         # 1. Bull agent independently builds the positive case.
         bull_prompt = _build_bull_prompt(
-            safe_evidence,
-            rule_based_analysis
-        )
+    safe_evidence,
+    rule_based_analysis,
+    rag_context
+)
 
         if provider == "anthropic":
             bull_result = _call_anthropic(bull_prompt)
@@ -363,10 +599,12 @@ def analyze_debate(evidence, rule_based_analysis):
             bull_result = _call_gemini(bull_prompt)
 
         # 2. Bear agent independently builds the risk case.
+        
         bear_prompt = _build_bear_prompt(
-            safe_evidence,
-            rule_based_analysis
-        )
+    safe_evidence,
+    rule_based_analysis,
+    rag_context
+)
 
         if provider == "anthropic":
             bear_result = _call_anthropic(bear_prompt)
@@ -408,12 +646,15 @@ def analyze_debate(evidence, rule_based_analysis):
             ]
 
         # 3. Judge evaluates both independent arguments.
+        
+        
         judge_prompt = _build_judge_prompt(
-            safe_evidence,
-            bull_result,
-            bear_result,
-            rule_based_analysis
-        )
+    safe_evidence,
+    bull_result,
+    bear_result,
+    rule_based_analysis,
+    rag_context
+)
 
         if provider == "anthropic":
             judge_result = _call_anthropic(judge_prompt)
@@ -464,6 +705,8 @@ def analyze_debate(evidence, rule_based_analysis):
         # Merge the new agents with existing rule-based agents.
         merged_scores = dict(rule_based_analysis.get("scores", {}))
 
+        merged_scores["Fundamentalist"] = fundamentalist_result
+        merged_scores["Newsdesk"] = newsdesk_result
         merged_scores["Bull"] = bull_result
         merged_scores["Bear"] = bear_result
 

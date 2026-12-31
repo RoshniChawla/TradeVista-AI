@@ -2,10 +2,10 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 import requests
 from dotenv import load_dotenv
-from urllib.parse import urlparse
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -18,7 +18,19 @@ class SourceDiscovery:
 
     SEARCH_URL = "https://api.tavily.com/search"
 
+    REGULATORY_DOMAINS = [
+        "nseindia.com",
+        "bseindia.com",
+        "sebi.gov.in"
+    ]
+
+    EXCLUDED_DOMAINS = [
+        "tavily.com",
+        "google.com"
+    ]
+
     def __init__(self):
+
         with open(UNIVERSE_PATH, "r", encoding="utf-8") as file:
             self.universe = json.load(file)["symbols"]
 
@@ -28,6 +40,7 @@ class SourceDiscovery:
             raise ValueError("TAVILY_API_KEY missing from .env")
 
     def get_company(self, symbol):
+
         for company in self.universe:
             if company["symbol"].upper() == symbol.upper():
                 return company
@@ -35,6 +48,7 @@ class SourceDiscovery:
         raise ValueError(f"Unknown stock symbol: {symbol}")
 
     def build_queries(self, symbol, question):
+
         company = self.get_company(symbol)
         name = company["name"]
 
@@ -44,7 +58,88 @@ class SourceDiscovery:
             f"{name} NSE BSE corporate filings announcements"
         ]
 
+    @staticmethod
+    def matches_domain(hostname, domain):
+
+        hostname = hostname.lower().strip(".")
+        domain = domain.lower().strip(".")
+
+        return (
+            hostname == domain
+            or hostname.endswith("." + domain)
+        )
+
+    def get_source_tier(self, url, symbol=None):
+        """
+        Classify sources using hostname boundaries.
+
+        Tier 3: Official company and regulatory sources.
+        Tier 1: Other third-party sources.
+        Tier 0: Excluded search-provider sources or invalid URLs.
+        """
+
+        try:
+            parsed_url = urlparse(url)
+
+            if parsed_url.scheme not in ("http", "https"):
+                return 0
+
+            hostname = (parsed_url.hostname or "").lower()
+
+        except (ValueError, AttributeError):
+            return 0
+
+        if not hostname:
+            return 0
+
+        # Exclude search-provider domains.
+        if any(
+            self.matches_domain(hostname, domain)
+            for domain in self.EXCLUDED_DOMAINS
+        ):
+            return 0
+
+        # Official regulatory sources.
+        if any(
+            self.matches_domain(hostname, domain)
+            for domain in self.REGULATORY_DOMAINS
+        ):
+            return 3
+
+        # Official company domains from universe.json.
+        if symbol:
+
+            try:
+                company = self.get_company(symbol)
+            except ValueError:
+                return 0
+
+            official_domains = company.get("official_domains", [])
+
+            if any(
+                self.matches_domain(hostname, domain)
+                for domain in official_domains
+            ):
+                return 3
+
+        # Other third-party sources.
+        return 1
+
+    def calculate_source_score(self, result):
+
+        relevance = float(result.get("relevance_score", 0))
+        tier = result.get("source_tier", 1)
+
+        reliability_boost = {
+            3: 0.15,
+            1: 0.0,
+            0: -0.5
+        }
+
+        return relevance + reliability_boost.get(tier, -0.5)
+
     def search_web(self, query):
+
         payload = {
             "api_key": self.api_key,
             "query": query,
@@ -62,104 +157,43 @@ class SourceDiscovery:
         response.raise_for_status()
 
         return response.json().get("results", [])
-    
-    
-    
-    
-    def get_source_tier(self, url, symbol=None):
-        """Classify sources using verified hostname boundaries."""
-
-        try:
-            hostname = (urlparse(url).hostname or "").lower()
-        except ValueError:
-            return 0
-
-        if not hostname:
-            return 0
-
-        def matches_domain(domain):
-            return (
-                hostname == domain
-                or hostname.endswith("." + domain)
-            )
-
-        # Search-engine and search-provider pages are not evidence.
-        excluded_domains = [
-            "tavily.com",
-            "google.com"
-        ]
-
-        if any(matches_domain(domain) for domain in excluded_domains):
-            return 0
-
-        # Official exchange and regulatory sources.
-        regulatory_domains = [
-            "nseindia.com",
-            "bseindia.com",
-            "sebi.gov.in"
-        ]
-
-        if any(matches_domain(domain) for domain in regulatory_domains):
-            return 3
-
-        # Company-specific official domains.
-        company_domains = {
-            "INFY": ["infosys.com"],
-            "RELIANCE": ["ril.com"],
-            "TCS": ["tcs.com"],
-            "HDFCBANK": ["hdfcbank.com"],
-            "ICICIBANK": ["icicibank.com"]
-        }
-
-        if symbol:
-            domains = company_domains.get(symbol.upper(), [])
-
-            if any(matches_domain(domain) for domain in domains):
-                return 3
-
-        return 1
-
-
-    def calculate_source_score(self, result):
-        relevance = float(result.get("relevance_score", 0))
-        tier = result.get("source_tier", 1)
-
-        reliability_boost = {
-            3: 0.15,
-            1: 0.0,
-            0: -0.5
-        }
-
-        return relevance + reliability_boost.get(tier, 0)
-
 
     def discover(self, symbol, question):
+
         company = self.get_company(symbol)
         queries = self.build_queries(symbol, question)
 
         all_sources = {}
-        
+
         for query in queries:
+
             results = self.search_web(query)
 
             for result in results:
+
                 url = result.get("url")
 
                 if not url:
                     continue
 
+                source_tier = self.get_source_tier(url, symbol)
+
+                # Do not ingest excluded sources.
+                if source_tier == 0:
+                    continue
+
                 all_sources[url] = {
-    "company": company["name"],
-    "symbol": company["symbol"],
-    "sector": company["sector"],
-    "title": result.get("title", ""),
-    "url": url,
-    "snippet": result.get("content", ""),
-    "relevance_score": result.get("score", 0),
-    "published_date": result.get("published_date"),
-    "source_tier": self.get_source_tier(url, symbol),
-    "query": query
-}
+                    "company": company["name"],
+                    "symbol": company["symbol"],
+                    "sector": company["sector"],
+                    "title": result.get("title", ""),
+                    "url": url,
+                    "snippet": result.get("content", ""),
+                    "relevance_score": result.get("score", 0),
+                    "published_date": result.get("published_date"),
+                    "source_tier": source_tier,
+                    "query": query
+                }
 
         sources = list(all_sources.values())
 
@@ -174,6 +208,7 @@ class SourceDiscovery:
 
 
 if __name__ == "__main__":
+
     discovery = SourceDiscovery()
 
     results = discovery.discover(
@@ -182,6 +217,7 @@ if __name__ == "__main__":
     )
 
     for source in results:
+
         print("\nTITLE:", source["title"])
         print("URL:", source["url"])
         print("RELEVANCE:", source["relevance_score"])
@@ -189,4 +225,3 @@ if __name__ == "__main__":
         print("SOURCE TIER:", source["source_tier"])
         print("FINAL SCORE:", source["final_score"])
         print("SNIPPET:", source["snippet"][:300])
-        
