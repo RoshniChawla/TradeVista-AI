@@ -1485,15 +1485,15 @@ def chat():
 
     raw_company = body.get("company") or body.get("symbol")
     question = body.get("question")
+    history = body.get("history")
+    last_company = body.get("last_company")
     force_live = bool(body.get("force_live", False))
-
-    if not isinstance(raw_company, str) or not raw_company.strip():
-        return jsonify({"error": "Please enter a company name or symbol."}), 400
 
     if not isinstance(question, str) or not question.strip():
         return jsonify({"error": "Please enter a question."}), 400
 
-    company_query = raw_company.strip()
+    company_query = raw_company.strip() if isinstance(raw_company, str) and raw_company.strip() else None
+    last_company = last_company.strip() if isinstance(last_company, str) and last_company.strip() else None
     question = question.strip()
 
     try:
@@ -1502,25 +1502,36 @@ def chat():
                 if rag_pipeline is None:
                     rag_pipeline = DynamicRAGPipeline()
 
-        result = rag_pipeline.ask(
-            symbol=company_query,
-            question=question,
-            top_k=5,
-            force_live=force_live,
-        )
+        if company_query:
+            result = rag_pipeline.ask(
+                symbol=company_query,
+                question=question,
+                top_k=5,
+                force_live=force_live,
+            )
+            result.setdefault("intent", "company_research")
+        else:
+            result = rag_pipeline.chat(
+                question=question,
+                history=history if isinstance(history, list) else None,
+                last_company=last_company,
+                top_k=5,
+                force_live=force_live,
+            )
 
         return jsonify({
             "ok": True,
-            "symbol": result.get("symbol", normalize_symbol(company_query)),
-            "company": result.get("company", company_query),
+            "symbol": result.get("symbol"),
+            "company": result.get("company"),
+            "intent": result.get("intent", "company_research"),
             "answer": result.get("answer", ""),
             "citations": result.get("citations", []),
             "retrieval_mode": result.get("retrieval_mode"),
             "sources_processed": result.get("sources_processed", 0),
             "errors": result.get("errors", []),
-            "insufficient_evidence": result.get(
-                "insufficient_evidence", False
-            )
+            "needs_clarification": bool(result.get("needs_clarification", False)),
+            "company_not_found": bool(result.get("company_not_found", False)),
+            "insufficient_evidence": bool(result.get("insufficient_evidence", False)),
         })
 
     except ValueError as exc:

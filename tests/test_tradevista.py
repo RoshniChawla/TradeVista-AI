@@ -628,8 +628,9 @@ def test_dashboard_html_contains_phase3_features(temp_app):
     assert "telegramBadge" in body
     assert "thresholdBadge" in body
     assert "renderSafeMarkdown" in body
-    assert 'list="companySuggestions"' in body
-    assert '<select id="chatCompany"' not in body
+    # Pure natural-language chatbot: no symbol/company selector box
+    assert 'id="chatCompany"' not in body
+    assert "chatContextChip" in body
     assert "chatLiveToggle" in body
     assert '<option value="RELIANCE" selected>' not in body
     assert "setInterval(pollStatus, 500)" not in body
@@ -777,3 +778,97 @@ def test_api_chat_accepts_arbitrary_company_and_force_live(temp_app):
         top_k=5,
         force_live=True,
     )
+
+
+def test_deterministic_understand_query_variants():
+    from rag.generator import _deterministic_understand_query
+
+    universe = [
+        {"symbol": "INFY", "name": "Infosys"},
+        {"symbol": "RELIANCE", "name": "Reliance Industries"},
+    ]
+
+    r1 = _deterministic_understand_query("What are the latest financials for Infosys?", universe=universe)
+    assert r1["intent"] == "company_research"
+    assert r1["company_name"] == "Infosys"
+    assert r1["needs_clarification"] is False
+
+    r2 = _deterministic_understand_query("Tell me about Tata Motors EV growth", universe=universe)
+    assert r2["intent"] == "company_research"
+    assert "Tata Motors" in r2["company_name"]
+
+    r3 = _deterministic_understand_query("What about its debt?", last_company="Tata Motors", universe=universe)
+    assert r3["intent"] == "company_research"
+    assert r3["company_name"] == "Tata Motors"
+
+    r4 = _deterministic_understand_query("What are the biggest risks here?", last_company=None, universe=universe)
+    assert r4["intent"] == "clarify_company"
+    assert r4["needs_clarification"] is True
+
+    r5 = _deterministic_understand_query("hello", universe=universe)
+    assert r5["intent"] == "greeting"
+    assert r5["needs_clarification"] is True
+
+
+def test_rag_pipeline_chat_nonexistent_company_asks_for_clarification(tmp_path, monkeypatch):
+    import rag.pipeline as pipe_mod
+    import rag.retrieval as ret_mod
+
+    monkeypatch.setattr(pipe_mod, "INDEX_DIR", tmp_path)
+    monkeypatch.setattr(ret_mod, "INDEX_DIR", tmp_path)
+
+    with patch.dict(os.environ, {"TAVILY_API_KEY": "fake-tavily-key", "LLM_PROVIDER": "none"}, clear=False):
+        with patch.object(pipe_mod, "HybridRetriever") as MockRet:
+            real_ret = HybridRetriever(embedding_model=FakeEmbeddingModel(dim=8))
+            MockRet.return_value = real_ret
+            pipeline = DynamicRAGPipeline()
+
+            # Simulate Tavily finding no matching web sources for a fake company
+            with patch.object(pipeline.discovery, "discover", return_value=[]):
+                res = pipeline.chat(
+                    question="Tell me about ZorgblorpXYZ Industries",
+                    force_live=True,
+                )
+
+    assert res["company_not_found"] is True
+    assert res["needs_clarification"] is True
+    assert res["company"] is None
+    assert "ZorgblorpXYZ Industries" in res["answer"]
+
+
+def test_api_chat_natural_language_without_symbol(temp_app):
+    client = temp_app.app.test_client()
+    fake_result = {
+        "symbol": "TCS",
+        "company": "Tata Consultancy Services",
+        "intent": "company_research",
+        "answer": "TCS reported steady deal wins [1].",
+        "citations": [{"source_number": 1, "document": "TCS Update", "source_url": "https://www.tcs.com"}],
+        "retrieval_mode": "live_web",
+        "sources_processed": 1,
+        "errors": [],
+        "needs_clarification": False,
+        "company_not_found": False,
+        "insufficient_evidence": False,
+    }
+    with patch.object(temp_app, "rag_pipeline", None):
+        with patch("app.DynamicRAGPipeline") as MockPipe:
+            MockPipe.return_value.chat.return_value = fake_result
+            res = client.post(
+                "/api/chat",
+                json={
+                    "question": "How is TCS doing?",
+                    "history": [],
+                    "last_company": None,
+                    "force_live": True,
+                },
+            )
+
+    assert res.status_code == 200
+    payload = res.get_json()
+    assert payload["ok"] is True
+    assert payload["company"] == "Tata Consultancy Services"
+    assert payload["intent"] == "company_research"
+    assert payload["needs_clarification"] is False
+    assert payload["company_not_found"] is False
+    MockPipe.return_value.chat.assert_called_once()

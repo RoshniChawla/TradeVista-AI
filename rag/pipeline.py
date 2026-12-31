@@ -313,37 +313,171 @@ class DynamicRAGPipeline:
             final_chunks = cached_results
             retrieval_mode = "cache" if cached_results else "web_discovery"
 
-        # 5. Generate grounded answer.
+        # 5. Verify custom company actually appeared in evidence; otherwise ask for clarification.
+        if company.get("is_custom") and final_chunks:
+            if not any(self._chunk_mentions_company(chunk, company) for chunk in final_chunks):
+                return {
+                    "symbol": None,
+                    "company": None,
+                    "answer": (
+                        f"I couldn't find reliable information about \"{company['name']}\". "
+                        "Could you double-check the spelling or clarify which company you mean?"
+                    ),
+                    "citations": [],
+                    "insufficient_evidence": True,
+                    "needs_clarification": True,
+                    "company_not_found": True,
+                    "retrieval_mode": retrieval_mode,
+                    "sources_processed": processed,
+                    "errors": errors,
+                }
+
+        # 6. Generate grounded answer.
         if not final_chunks:
+            if self.discovery.is_configured():
+                return {
+                    "symbol": None,
+                    "company": None,
+                    "answer": (
+                        f"I couldn't find any verified company or web sources matching \"{company['name']}\". "
+                        "Could you double-check the spelling or tell me which company you mean?"
+                    ),
+                    "citations": [],
+                    "insufficient_evidence": True,
+                    "needs_clarification": True,
+                    "company_not_found": True,
+                    "retrieval_mode": retrieval_mode,
+                    "sources_processed": processed,
+                    "errors": errors,
+                }
             return {
                 "symbol": resolved_symbol,
                 "company": company["name"],
                 "answer": (
-                    f"No usable web or cached evidence was found for {company['name']}. "
-                    + (
-                        "Configure TAVILY_API_KEY in .env to enable live website search."
-                        if not self.discovery.is_configured()
-                        else "Try rephrasing your question or checking the company name."
-                    )
+                    f"No usable cached evidence was found for \"{company['name']}\". "
+                    "Configure TAVILY_API_KEY in .env to enable live website search, "
+                    "or clarify which tracked company you mean."
                 ),
                 "citations": [],
                 "insufficient_evidence": True,
+                "needs_clarification": False,
+                "company_not_found": False,
                 "retrieval_mode": retrieval_mode,
                 "sources_processed": processed,
-                "errors": errors
+                "errors": errors,
             }
 
         result = self.generator.ask(
             question=question,
             symbol=resolved_symbol,
             top_k=top_k,
-            retrieved_chunks=final_chunks
+            retrieved_chunks=final_chunks,
+            company_name=company["name"],
         )
+
+        if result.get("company_not_found"):
+            return {
+                "symbol": None,
+                "company": None,
+                "answer": result.get("answer") or (
+                    f"I couldn't verify a company matching \"{company['name']}\". "
+                    "Which company did you mean?"
+                ),
+                "citations": [],
+                "insufficient_evidence": True,
+                "needs_clarification": True,
+                "company_not_found": True,
+                "retrieval_mode": retrieval_mode,
+                "sources_processed": processed,
+                "errors": errors,
+            }
 
         result["symbol"] = resolved_symbol
         result["company"] = company["name"]
         result["retrieval_mode"] = retrieval_mode
         result["sources_processed"] = processed
         result["errors"] = errors
+        result["needs_clarification"] = False
 
         return result
+
+    @staticmethod
+    def _chunk_mentions_company(chunk, company):
+        """Verify that retrieved evidence genuinely references the requested custom company."""
+        if not isinstance(chunk, dict):
+            return False
+        metadata = chunk.get("metadata") or {}
+        haystack = " ".join([
+            str(metadata.get("document_name") or ""),
+            str(metadata.get("source_url") or ""),
+            str(chunk.get("text") or ""),
+        ]).lower()
+
+        name = (company.get("name") or "").strip().lower()
+        sym = (company.get("symbol") or "").strip().lower()
+        ignore = {"inc", "ltd", "limited", "corp", "corporation", "plc", "co", "company", "group", "holdings", "the"}
+        tokens = [t for t in name.replace(".", " ").replace(",", " ").split() if len(t) >= 3 and t not in ignore]
+
+        if name and name in haystack:
+            return True
+        if sym and len(sym) >= 3 and sym in haystack:
+            return True
+        if tokens and all(token in haystack for token in tokens):
+            return True
+        if len(tokens) >= 2 and sum(1 for token in tokens if token in haystack) >= max(1, len(tokens) - 1):
+            return True
+        return False
+
+    def chat(self, question, history=None, last_company=None, symbol=None, top_k=5, force_live=False):
+        """
+        Natural-language conversational entry point.
+        If `symbol` is explicitly provided, researches that company directly.
+        Otherwise extracts the target company from `question` (using conversation context
+        for follow-ups) and asks for clarification when ambiguous or not found.
+        """
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("Please enter a question.")
+
+        question = question.strip()
+
+        if symbol and isinstance(symbol, str) and symbol.strip():
+            res = self.ask(symbol=symbol.strip(), question=question, top_k=top_k, force_live=force_live)
+            res.setdefault("intent", "company_research")
+            return res
+
+        understanding = self.generator.understand_query(
+            question=question,
+            history=history,
+            last_company=last_company,
+            universe=self.discovery.universe,
+        )
+        intent = understanding.get("intent", "clarify_company")
+        extracted_company = understanding.get("company_name") or understanding.get("symbol_hint")
+
+        if intent != "company_research" or understanding.get("needs_clarification") or not extracted_company:
+            reply = understanding.get("reply") or (
+                "Which company would you like me to research? You can ask naturally — for example, "
+                "\"What are the latest financials for Infosys?\" or \"Tell me about NVIDIA.\""
+            )
+            return {
+                "symbol": None,
+                "company": None,
+                "intent": intent,
+                "answer": reply,
+                "citations": [],
+                "retrieval_mode": "conversational",
+                "sources_processed": 0,
+                "errors": [],
+                "insufficient_evidence": False,
+                "needs_clarification": intent != "general_finance",
+                "company_not_found": False,
+            }
+
+        res = self.ask(
+            symbol=extracted_company,
+            question=question,
+            top_k=top_k,
+            force_live=force_live,
+        )
+        res["intent"] = intent
+        return res

@@ -3,301 +3,327 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TradeVista AI | Research History</title>
+  <title>TradeVista AI — Research History</title>
+  <meta name="description" content="Complete historical archive of TradeVista AI multi-agent stock research runs, verdicts, and RAG source citations." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpolyline points='6 22 12 15 17 19 26 9' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='19 9 26 9 26 16' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
   <style>
     :root {
-      --bg: #f6f8fb;
+      --bg: #f4f6f9;
       --surface: #ffffff;
-      --text: #172033;
-      --muted: #748096;
-      --border: #e5eaf1;
-      --primary: #4f46e5;
-      --primary-light: #eef2ff;
-      --green: #16865b;
-      --green-bg: #e9f8f0;
-      --red: #c43d4b;
-      --red-bg: #fff0f1;
-      --amber: #a66b0b;
-      --amber-bg: #fff7e5;
-      --shadow: 0 3px 14px rgba(30, 45, 75, 0.035);
+      --surface-muted: #f8fafc;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --muted: #64748b;
+      --subtle: #94a3b8;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --navy: #0f172a;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --green: #047857;
+      --green-bg: #ecfdf5;
+      --green-border: #a7f3d0;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #b91c1c;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --radius-lg: 14px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.03);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-display: "Plus Jakarta Sans", "Inter", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
 
     body {
       margin: 0;
       background: var(--bg);
-      color: var(--text);
-      font-family: Inter, "Segoe UI", Arial, sans-serif;
-      font-size: 14px;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
 
     button, select, input { font: inherit; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
-    .container {
-      width: min(1440px, 100%);
-      margin: auto;
-      padding: 28px 32px 48px;
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
     }
 
-    header {
+    .topbar-inner {
+      width: min(1400px, 100%);
+      margin: 0 auto;
+      padding: 12px 28px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 20px;
+      gap: 16px;
       flex-wrap: wrap;
-      margin-bottom: 24px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 11px;
+      text-decoration: none;
+      color: inherit;
     }
 
-    .brand-icon {
-      width: 45px;
-      height: 45px;
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--navy);
+      color: #ffffff;
       display: grid;
       place-items: center;
-      border-radius: 13px;
-      color: white;
-      background: linear-gradient(135deg, #635bff, #4338ca);
-      font-size: 23px;
-      font-weight: 800;
     }
 
-    h1 { font-size: 22px; margin: 0 0 5px; letter-spacing: -.5px; }
-    .subtitle, .stock-name { color: var(--muted); }
-    .subtitle { font-size: 13px; }
-    .stock-name { font-size: 11px; margin-top: 4px; }
+    .brand h1 {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
 
-    .secondary-button {
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 8px 14px;
-      background: white;
-      color: var(--text);
+    .subtitle { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+    .container {
+      width: min(1400px, 100%);
+      margin: 0 auto;
+      padding: 24px 28px 60px;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 13px;
+      background: var(--surface);
+      color: var(--ink-secondary);
       font-size: 12px;
       font-weight: 600;
       text-decoration: none;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      transition: all 0.15s;
     }
 
-    .secondary-button:hover:not(:disabled) {
-      border-color: var(--primary);
-      color: var(--primary);
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
     }
 
-    .history-panel {
+    .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: var(--shadow);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
       overflow: hidden;
     }
 
     .toolbar {
-      padding: 16px 20px;
+      padding: 15px 20px;
       border-bottom: 1px solid var(--border);
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 12px;
       flex-wrap: wrap;
+    }
+
+    .toolbar strong {
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
     }
 
     .filters {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
     }
 
     .filters input, .filters select {
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 8px 11px;
-      background: white;
-      color: var(--text);
+      background: var(--surface-muted);
+      color: var(--ink);
       font-size: 12px;
-      outline-color: var(--primary);
+      transition: border-color 0.15s, background 0.15s;
     }
 
-    .filters input { min-width: 220px; }
+    .filters input:focus, .filters select:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    .filters input { min-width: 240px; }
 
     .table-wrap { overflow-x: auto; }
-    table { border-collapse: collapse; width: 100%; min-width: 790px; }
+    table { border-collapse: collapse; width: 100%; min-width: 820px; }
 
     th {
       text-align: left;
-      background: #fafbfe;
+      background: var(--surface-muted);
       color: var(--muted);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
-      padding: 13px 17px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 11px 18px;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
 
     td {
-      padding: 15px 17px;
-      border-bottom: 1px solid #edf0f5;
+      padding: 14px 18px;
+      border-bottom: 1px solid #eef2f6;
       vertical-align: middle;
-      font-size: 12px;
+      font-size: 12.5px;
     }
 
+    tbody tr:hover { background: #fafcff; }
+    tbody tr.dossier-row:hover { background: transparent; }
     tbody tr:last-child td { border-bottom: 0; }
-    .stock-symbol { font-weight: 750; font-size: 13px; }
-    .confidence { font-weight: 750; }
-    .rationale { max-width: 350px; line-height: 1.55; }
-    .price { font-weight: 650; white-space: nowrap; }
-    .positive { color: var(--green); }
-    .negative { color: var(--red); }
 
-    .badge {
-      display: inline-block;
-      padding: 5px 9px;
-      border-radius: 6px;
-      font-weight: 750;
-      font-size: 10px;
-      letter-spacing: .3px;
-    }
+    .stock-symbol { font-family: var(--font-mono); font-weight: 700; font-size: 13px; }
+    .stock-name { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+    .rationale { max-width: 390px; line-height: 1.5; color: var(--ink-secondary); }
+    .price { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 
-    .badge-buy, .badge-completed { background: var(--green-bg); color: var(--green); }
-    .badge-watch, .badge-running { background: var(--amber-bg); color: var(--amber); }
-    .badge-avoid, .badge-error { background: var(--red-bg); color: var(--red); }
-    .badge-interrupted { background: #f1f5f9; color: #475569; }
-
-    .empty-state {
-      padding: 42px 20px;
-      text-align: center;
-      color: var(--muted);
-    }
-
-    .empty-state strong { display: block; color: var(--text); margin-bottom: 6px; }
-
-    .history-detail-box {
-      border-top: 1px solid var(--border);
-      background: #fafbfe;
-      padding: 20px;
-    }
-
-    .history-detail-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .analysis-details { padding: 8px 4px; }
-    .analysis-details summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 6px 0; }
-
-    .analysis-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-top: 10px;
-    }
-
-    .analysis-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      background: white;
-      min-width: 0;
-    }
-
-    .analysis-card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-    }
-
-    .analysis-card ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; }
-    .analysis-summary { font-size: 12px; line-height: 1.55; color: #334155; margin: 0 0 8px; }
-    .analysis-subhead { margin: 9px 0 4px; font-size: 11px; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: .3px; }
-    .rag-sources-card { grid-column: 1 / -1; }
-
-    .rag-source-item {
-      padding: 8px 0;
-      border-bottom: 1px solid #edf0f5;
-      font-size: 12px;
-      line-height: 1.5;
-    }
-
-    .rag-source-item:last-child { border-bottom: 0; padding-bottom: 0; }
-    .rag-source-item a { color: var(--primary); text-decoration: none; font-weight: 600; }
-    .rag-source-item a:hover { text-decoration: underline; }
-
-    .mini-badge {
+    .chg-pill {
       display: inline-block;
       padding: 2px 7px;
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 650;
-      background: var(--primary-light);
-      color: var(--primary);
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
     }
+    .chg-pill.positive { color: var(--green); background: var(--green-bg); }
+    .chg-pill.negative { color: var(--red); background: var(--red-bg); }
+    .chg-pill.flat { color: var(--muted); background: var(--surface-muted); }
 
-    .mini-badge.official { background: var(--green-bg); color: var(--green); }
-    .mini-badge.thirdparty { background: #f1f5f9; color: #475569; }
-
-    .cite-chip {
-      display: inline-block;
-      padding: 0 5px;
-      margin: 0 1px;
-      border-radius: 4px;
-      background: var(--primary-light);
-      color: var(--primary);
-      font-size: 10px;
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border-radius: 6px;
       font-weight: 700;
-      text-decoration: none;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
     }
+    .badge-buy, .badge-completed { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+    .badge-watch, .badge-running { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+    .badge-avoid, .badge-error { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+    .badge-interrupted { background: var(--surface-muted); color: var(--muted); border-color: var(--border); }
 
-    .alert.error {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 9px;
-      color: var(--red);
-      background: var(--red-bg);
-    }
+    .conf-meter { display: flex; align-items: center; gap: 8px; min-width: 96px; }
+    .conf-track { flex: 1; height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+    .conf-fill { height: 100%; border-radius: 999px; background: var(--navy); }
+    .conf-fill.buy { background: var(--green); }
+    .conf-fill.watch { background: #d97706; }
+    .conf-fill.avoid { background: var(--red); }
+    .conf-label { font-family: var(--font-mono); font-size: 12px; font-weight: 700; min-width: 30px; }
+
+    .history-detail-box { border-top: 1px solid var(--border); background: #f8fafc; padding: 20px; }
+    .history-detail-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+
+    td.dossier-cell { padding: 0 18px 14px; background: #fafbfc; border-bottom: 1px solid var(--border); }
+    .analysis-details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--accent); padding: 10px 0 4px; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+    .analysis-details summary::-webkit-details-marker { display: none; }
+    .analysis-details summary::before { content: "▸"; font-size: 11px; transition: transform 0.15s; }
+    .analysis-details[open] summary::before { transform: rotate(90deg); }
+
+    .debate-bar-wrap { margin: 12px 0 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; }
+    .debate-bar-labels { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 6px; }
+    .debate-track { height: 8px; border-radius: 999px; background: #fee2e2; overflow: hidden; display: flex; }
+    .debate-bull-fill { height: 100%; background: linear-gradient(90deg, #059669, #10b981); }
+    .debate-bear-fill { height: 100%; background: linear-gradient(90deg, #f87171, #dc2626); }
+
+    .analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+    .analysis-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 13px 14px; min-width: 0; }
+    .analysis-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .analysis-card ul { margin: 0; padding-left: 17px; font-size: 12px; line-height: 1.55; color: var(--ink-secondary); }
+    .analysis-summary { font-size: 12px; line-height: 1.55; color: var(--ink-secondary); margin: 0 0 8px; }
+    .analysis-subhead { margin: 8px 0 3px; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .rag-sources-card { grid-column: 1 / -1; }
+    .rag-source-item { padding: 8px 0; border-bottom: 1px solid #eef2f6; font-size: 12px; }
+    .rag-source-item:last-child { border-bottom: 0; padding-bottom: 0; }
+    .rag-source-item a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .rag-source-item a:hover { text-decoration: underline; }
+
+    .mini-badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+    .mini-badge.official { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+    .mini-badge.thirdparty { background: var(--surface-muted); color: var(--muted); border-color: var(--border); }
+
+    .cite-chip { display: inline-block; padding: 0 5px; margin: 0 1px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-decoration: none; }
+    .empty-state { padding: 42px 20px; text-align: center; color: var(--muted); font-size: 12.5px; }
+    .empty-state strong { display: block; color: var(--ink); font-family: var(--font-display); font-size: 14px; margin-bottom: 5px; }
+    .alert.error { padding: 12px 14px; border-radius: 9px; color: var(--red); background: var(--red-bg); border: 1px solid var(--red-border); }
 
     @media (max-width: 750px) {
-      .container { padding: 18px 14px 36px; }
+      .topbar-inner { padding: 12px 16px; }
+      .container { padding: 16px 14px 40px; }
       .analysis-grid { grid-template-columns: 1fr; }
       .filters input { min-width: 100%; }
     }
   </style>
 </head>
 <body>
-  <main class="container">
-    <header>
-      <div class="brand">
-        <div class="brand-icon">T</div>
-        <div>
-          <h1 id="brandTitle">TradeVista AI — Past Research Runs</h1>
-          <div class="subtitle" id="historyCountNote">Complete SQLite history of agent runs, verdicts &amp; RAG evidence</div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 17 9 11 13 15 21 7"></polyline>
+            <polyline points="15 7 21 7 21 13"></polyline>
+          </svg>
         </div>
-      </div>
+        <div>
+          <h1>TradeVista AI — Past Research Runs</h1>
+          <div class="subtitle" id="historyCountNote">Complete SQLite archive of agent runs, verdicts &amp; RAG evidence</div>
+        </div>
+      </a>
       <div class="filters">
-        <a href="/" class="secondary-button">← Back to Dashboard</a>
-        <button id="refreshBtn" type="button" class="secondary-button">↻ Refresh</button>
+        <a href="/" class="btn-secondary">← Back to Dashboard</a>
+        <button id="refreshBtn" type="button" class="btn-secondary">Refresh</button>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <section class="history-panel">
+  <main class="container">
+    <section class="panel">
       <div class="toolbar">
-        <strong>All recorded runs</strong>
+        <strong>All Recorded Runs</strong>
         <div class="filters">
-          <input type="text" id="searchInput" placeholder="Search run #, engine, or mode..." />
+          <input type="text" id="searchInput" placeholder="Search run #, engine, or mode…" />
           <select id="modeFilter" aria-label="Filter by mode">
             <option value="">All modes</option>
             <option value="demo">Demo</option>
@@ -366,29 +392,30 @@
     }
 
     function buildVerdictTable(verdicts = []) {
-      if (!verdicts.length) {
-        return `<div class="stock-name">No stock verdicts were recorded for this run.</div>`;
-      }
+      if (!verdicts.length) return `<div class="stock-name">No stock verdicts recorded for this run.</div>`;
       return `
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>STOCK</th>
-                <th>VERDICT</th>
-                <th>CONFIDENCE</th>
-                <th>JUDGE'S REASONING</th>
-                <th>PRICE</th>
-                <th>DAY CHANGE</th>
+                <th>Security</th>
+                <th>Verdict</th>
+                <th>Confidence</th>
+                <th>Investment Rationale</th>
+                <th>Price</th>
+                <th>Day Change</th>
               </tr>
             </thead>
             <tbody>
               ${verdicts.map(item => {
                 const verdict = ["BUY", "WATCH", "AVOID"].includes(item.verdict) ? item.verdict : "WATCH";
                 const badgeClass = verdict === "BUY" ? "badge-buy" : verdict === "AVOID" ? "badge-avoid" : "badge-watch";
+                const fillClass = verdict === "BUY" ? "buy" : verdict === "AVOID" ? "avoid" : "watch";
                 const price = item.price || {};
                 const change = price.day_change_pct;
-                const changeClass = Number(change) > 0 ? "positive" : Number(change) < 0 ? "negative" : "";
+                const chgClass = Number(change) > 0 ? "positive" : Number(change) < 0 ? "negative" : "flat";
+                const chgText = change == null ? "N/A" : `${Number(change) > 0 ? "+" : ""}${number(change, 2)}%`;
+
                 const scores = item.scores || {};
                 const bull = scores.Bull || {};
                 const bear = scores.Bear || {};
@@ -398,32 +425,40 @@
                 const ragSources = Array.isArray(item.rag_sources) ? item.rag_sources : [];
                 const sourceMap = {};
                 ragSources.forEach(s => { if (s && s.source_id) sourceMap[s.source_id] = s; });
+
+                const bullVal = Number.isFinite(Number(bull.score)) ? Math.max(0, Math.min(100, Number(bull.score))) : 50;
+                const bearVal = Number.isFinite(Number(bear.score)) ? Math.max(0, Math.min(100, Number(bear.score))) : 50;
+                const totalDebate = Math.max(1, bullVal + bearVal);
+                const bullPct = Math.round((bullVal / totalDebate) * 100);
+                const bearPct = 100 - bullPct;
+                const confNum = Math.max(0, Math.min(10, Number(item.confidence) || 0));
+
                 const reasonsList = (list) => Array.isArray(list) && list.length
                   ? list.map(r => `<li>${linkifyRagIds(r, sourceMap)}</li>`).join("")
                   : "<li>No specific reasons available.</li>";
                 const scoreText = (v) => v == null ? "N/A" : `${number(v, 0)}/100`;
-                const debateSource = item.llm_used ? "LLM AI" : "Rule-based fallback";
+                const debateSource = item.llm_used ? "LLM AI" : "Rule-based";
 
                 const fundExtra = fundamentalist.llm_used ? `
                   ${fundamentalist.summary ? `<p class="analysis-summary">${linkifyRagIds(fundamentalist.summary, sourceMap)}</p>` : ""}
                   ${Array.isArray(fundamentalist.strengths) && fundamentalist.strengths.length ? `<div class="analysis-subhead">Strengths</div><ul>${reasonsList(fundamentalist.strengths)}</ul>` : ""}
                   ${Array.isArray(fundamentalist.risks) && fundamentalist.risks.length ? `<div class="analysis-subhead">Risks</div><ul>${reasonsList(fundamentalist.risks)}</ul>` : ""}
-                  ${Array.isArray(fundamentalist.growth_opportunities) && fundamentalist.growth_opportunities.length ? `<div class="analysis-subhead">Growth opportunities</div><ul>${reasonsList(fundamentalist.growth_opportunities)}</ul>` : ""}
-                  <div class="analysis-subhead">Rule-based factors</div>
+                  ${Array.isArray(fundamentalist.growth_opportunities) && fundamentalist.growth_opportunities.length ? `<div class="analysis-subhead">Growth Opportunities</div><ul>${reasonsList(fundamentalist.growth_opportunities)}</ul>` : ""}
+                  <div class="analysis-subhead">Baseline Factors</div>
                 ` : "";
 
                 const newsExtra = newsdesk.llm_used ? `
                   ${newsdesk.summary ? `<p class="analysis-summary">${linkifyRagIds(newsdesk.summary, sourceMap)}</p>` : ""}
-                  ${Array.isArray(newsdesk.positive_developments) && newsdesk.positive_developments.length ? `<div class="analysis-subhead">Positive developments</div><ul>${reasonsList(newsdesk.positive_developments)}</ul>` : ""}
-                  ${Array.isArray(newsdesk.negative_developments) && newsdesk.negative_developments.length ? `<div class="analysis-subhead">Negative developments</div><ul>${reasonsList(newsdesk.negative_developments)}</ul>` : ""}
-                  <div class="analysis-subhead">Rule-based factors</div>
+                  ${Array.isArray(newsdesk.positive_developments) && newsdesk.positive_developments.length ? `<div class="analysis-subhead">Positive Developments</div><ul>${reasonsList(newsdesk.positive_developments)}</ul>` : ""}
+                  ${Array.isArray(newsdesk.negative_developments) && newsdesk.negative_developments.length ? `<div class="analysis-subhead">Negative Developments</div><ul>${reasonsList(newsdesk.negative_developments)}</ul>` : ""}
+                  <div class="analysis-subhead">Baseline Factors</div>
                 ` : "";
 
                 const ragHtml = ragSources.length ? `
                   <div class="analysis-card rag-sources-card">
                     <div class="analysis-card-head">
-                      <strong>RAG evidence sources (${ragSources.length})</strong>
-                      <span class="mini-badge">Hybrid FAISS + BM25 + RRF</span>
+                      <strong>RAG Evidence Sources (${ragSources.length})</strong>
+                      <span class="mini-badge">FAISS + BM25 + RRF</span>
                     </div>
                     ${ragSources.map(src => {
                       const href = safeHttpUrl(src.source_url);
@@ -432,7 +467,7 @@
                       const tier = src.source_tier === 3
                         ? `<span class="mini-badge official">Official · Tier 3</span>`
                         : `<span class="mini-badge thirdparty">Third-party · Tier ${escapeHtml(src.source_tier ?? 1)}</span>`;
-                      const meta = [src.company, src.section, src.page ? `Page ${src.page}` : null, src.publication_date ? `Date: ${src.publication_date}` : null].filter(Boolean).map(escapeHtml).join(" · ");
+                      const meta = [src.company, src.section, src.page ? `Page ${src.page}` : null, src.publication_date || null].filter(Boolean).map(escapeHtml).join(" · ");
                       return `<div class="rag-source-item"><span class="cite-chip">${escapeHtml(src.source_id)}</span> ${link} ${tier}${meta ? `<div class="stock-name">${meta}</div>` : ""}</div>`;
                     }).join("")}
                   </div>` : "";
@@ -444,38 +479,54 @@
                       <div class="stock-name">${escapeHtml(item.name || item.symbol)}</div>
                     </td>
                     <td><span class="badge ${badgeClass}">${verdict}</span></td>
-                    <td><span class="confidence">${number(item.confidence, 0)}/10</span></td>
+                    <td>
+                      <div class="conf-meter">
+                        <div class="conf-track"><div class="conf-fill ${fillClass}" style="width:${confNum * 10}%"></div></div>
+                        <span class="conf-label">${number(confNum, 0)}/10</span>
+                      </div>
+                    </td>
                     <td>
                       <div class="rationale">${linkifyRagIds(item.rationale || "Data unavailable", sourceMap)}</div>
                       <div class="stock-name">Catalyst: ${escapeHtml(item.key_catalyst || "Data unavailable")}</div>
                     </td>
                     <td class="price">${money(price.live)}</td>
-                    <td class="${changeClass}">${change == null ? "N/A" : `${number(change, 2)}%`}</td>
+                    <td><span class="chg-pill ${chgClass}">${chgText}</span></td>
                   </tr>
-                  <tr>
-                    <td colspan="6">
+                  <tr class="dossier-row">
+                    <td colspan="6" class="dossier-cell">
                       <details class="analysis-details">
-                        <summary>View agent analysis for ${escapeHtml(item.symbol)}</summary>
+                        <summary>Research dossier · ${escapeHtml(item.symbol)}</summary>
+                        <div class="debate-bar-wrap">
+                          <div class="debate-bar-labels">
+                            <span style="color:var(--green)">BULL ${scoreText(bull.score)}</span>
+                            <span style="color:var(--muted)">Conviction Balance</span>
+                            <span style="color:var(--red)">BEAR ${scoreText(bear.score)}</span>
+                          </div>
+                          <div class="debate-track">
+                            <div class="debate-bull-fill" style="width:${bullPct}%"></div>
+                            <div class="debate-bear-fill" style="width:${bearPct}%"></div>
+                          </div>
+                        </div>
                         <div class="analysis-grid">
                           <div class="analysis-card">
-                            <div class="analysis-card-head"><strong>Bull case · ${scoreText(bull.score)}</strong><span class="mini-badge">${escapeHtml(debateSource)}</span></div>
+                            <div class="analysis-card-head"><strong>Bull Thesis · <span class="mono">${scoreText(bull.score)}</span></strong><span class="mini-badge">${escapeHtml(debateSource)}</span></div>
                             <ul>${reasonsList(bull.reasons)}</ul>
                           </div>
                           <div class="analysis-card">
-                            <div class="analysis-card-head"><strong>Bear case · ${scoreText(bear.score)}</strong><span class="mini-badge">${escapeHtml(debateSource)}</span></div>
+                            <div class="analysis-card-head"><strong>Bear Thesis · <span class="mono">${scoreText(bear.score)}</span></strong><span class="mini-badge">${escapeHtml(debateSource)}</span></div>
                             <ul>${reasonsList(bear.reasons)}</ul>
                           </div>
                           <div class="analysis-card">
-                            <div class="analysis-card-head"><strong>Technician · ${scoreText(technician.score)}</strong><span class="mini-badge thirdparty">Rule-based</span></div>
+                            <div class="analysis-card-head"><strong>Technician · <span class="mono">${scoreText(technician.score)}</span></strong><span class="mini-badge thirdparty">Rule-based</span></div>
                             <ul>${reasonsList(technician.reasons)}</ul>
                           </div>
                           <div class="analysis-card">
-                            <div class="analysis-card-head"><strong>Fundamentalist · ${scoreText(fundamentalist.score)}</strong><span class="mini-badge ${fundamentalist.llm_used ? "" : "thirdparty"}">${fundamentalist.llm_used ? "Rule-based + LLM" : "Rule-based"}</span></div>
+                            <div class="analysis-card-head"><strong>Fundamentalist · <span class="mono">${scoreText(fundamentalist.score)}</span></strong><span class="mini-badge ${fundamentalist.llm_used ? "" : "thirdparty"}">${fundamentalist.llm_used ? "Baseline + LLM" : "Rule-based"}</span></div>
                             ${fundExtra}
                             <ul>${reasonsList(fundamentalist.reasons)}</ul>
                           </div>
                           <div class="analysis-card">
-                            <div class="analysis-card-head"><strong>Newsdesk · ${scoreText(newsdesk.score)}</strong><span class="mini-badge ${newsdesk.llm_used ? "" : "thirdparty"}">${newsdesk.llm_used ? "Rule-based + LLM" : "Rule-based"}</span></div>
+                            <div class="analysis-card-head"><strong>Newsdesk · <span class="mono">${scoreText(newsdesk.score)}</span></strong><span class="mini-badge ${newsdesk.llm_used ? "" : "thirdparty"}">${newsdesk.llm_used ? "Baseline + LLM" : "Rule-based"}</span></div>
                             ${newsExtra}
                             <ul>${reasonsList(newsdesk.reasons)}</ul>
                           </div>
@@ -507,7 +558,7 @@
 
       const container = $("historyContent");
       if (!filtered.length) {
-        container.innerHTML = `<div class="empty-state"><strong>No matching runs found</strong>Try clearing the filters or starting a new analysis from the dashboard.</div>`;
+        container.innerHTML = `<div class="empty-state"><strong>No matching runs found</strong>Try adjusting filters or running a new analysis from the dashboard.</div>`;
         return;
       }
 
@@ -516,35 +567,32 @@
           <table>
             <thead>
               <tr>
-                <th>RUN</th>
-                <th>STARTED (IST)</th>
-                <th>FINISHED (IST)</th>
-                <th>MODE</th>
-                <th>STATUS</th>
-                <th>ENGINE</th>
-                <th>STOCKS</th>
+                <th>Run</th>
+                <th>Started (IST)</th>
+                <th>Finished (IST)</th>
+                <th>Mode</th>
+                <th>Status</th>
+                <th>Engine</th>
+                <th>Stocks</th>
                 <th>BUY</th>
-                <th>ACTION</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               ${filtered.map(run => {
                 const st = String(run.status || "unknown").toLowerCase();
-                const stClass = st === "completed" ? "badge-completed"
-                  : st === "error" ? "badge-error"
-                  : (st === "running" || st === "queued") ? "badge-running"
-                  : "badge-interrupted";
+                const stClass = st === "completed" ? "badge-completed" : st === "error" ? "badge-error" : (st === "running" || st === "queued") ? "badge-running" : "badge-interrupted";
                 return `
                   <tr>
-                    <td><strong>#${number(run.id, 0)}</strong></td>
-                    <td>${escapeHtml(run.started_at || "—")}</td>
-                    <td>${escapeHtml(run.finished_at || "—")}</td>
+                    <td class="mono"><strong>#${number(run.id, 0)}</strong></td>
+                    <td class="mono" style="font-size:11.5px;color:var(--muted)">${escapeHtml(run.started_at || "—")}</td>
+                    <td class="mono" style="font-size:11.5px;color:var(--muted)">${escapeHtml(run.finished_at || "—")}</td>
                     <td>${escapeHtml(String(run.mode || "demo").toUpperCase())}</td>
-                    <td><span class="badge ${stClass}">${escapeHtml(st.toUpperCase())}</span></td>
+                    <td><span class="badge ${stClass}">${escapeHtml(st)}</span></td>
                     <td>${escapeHtml(run.engine || "—")}</td>
-                    <td>${number(run.verdict_count, 0)}</td>
-                    <td>${number(run.buy_count, 0)}</td>
-                    <td><button type="button" class="secondary-button view-btn" data-run-id="${escapeHtml(run.id)}">View details</button></td>
+                    <td class="mono">${number(run.verdict_count, 0)}</td>
+                    <td class="mono">${number(run.buy_count, 0)}</td>
+                    <td><button type="button" class="btn-secondary view-btn" data-run-id="${escapeHtml(run.id)}">Inspect</button></td>
                   </tr>`;
               }).join("")}
             </tbody>
@@ -568,16 +616,13 @@
         box.innerHTML = `
           <div class="history-detail-header">
             <div>
-              <strong>Run #${escapeHtml(run.id)} · ${escapeHtml(String(run.mode || "").toUpperCase())} · ${escapeHtml(String(run.status || "").toUpperCase())}</strong>
-              <div class="stock-name">Started: ${escapeHtml(run.started_at || "—")} · Finished: ${escapeHtml(run.finished_at || "—")} · Engine: ${escapeHtml(run.engine || "—")}</div>
+              <strong class="mono">Run #${escapeHtml(run.id)} · ${escapeHtml(String(run.mode || "").toUpperCase())} · ${escapeHtml(String(run.status || "").toUpperCase())}</strong>
+              <div class="stock-name mono">Started: ${escapeHtml(run.started_at || "—")} · Finished: ${escapeHtml(run.finished_at || "—")} · ${escapeHtml(run.engine || "—")}</div>
             </div>
-            <button type="button" class="secondary-button" id="closeDetailBtn">Close</button>
+            <button type="button" class="btn-secondary" id="closeDetailBtn">Close</button>
           </div>
           ${buildVerdictTable(payload.verdicts || [])}`;
-        $("closeDetailBtn").addEventListener("click", () => {
-          box.hidden = true;
-          box.innerHTML = "";
-        });
+        $("closeDetailBtn").addEventListener("click", () => { box.hidden = true; box.innerHTML = ""; });
         box.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } catch (err) {
         box.innerHTML = `<div class="alert error">${escapeHtml(err.message)}</div>`;
